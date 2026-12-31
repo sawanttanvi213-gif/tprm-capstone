@@ -20,7 +20,7 @@ This is Tanvi Sawant's portfolio copy of the team's code. The team's commit hist
 
 Added to this copy:
 
-- `prototype/` is an interactive prototype of the workflow, built later with Claude, an AI assistant. Open `prototype/index.html` in a browser. It runs on sample data and does not connect to the Flask application or MySQL.
+- `prototype/` is an interactive prototype of the workflow, built later. Open `prototype/index.html` in a browser. It runs on sample data and does not connect to the Flask application or MySQL.
 - `docs/images/` holds screenshots of that prototype.
 - `docs/testing/qa-summary.md` has the final results: 62 tests discovered, 61 passed, 1 skipped, 0 failed, plus the completed manual testing. `docs/testing/test-results.txt` is the log of an older 33-test run.
 
