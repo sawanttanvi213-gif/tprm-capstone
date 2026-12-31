@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>TPRM Review and Assessment</title>
+
+    <!-- Bootstrap -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+
+        .navbar-brand {
+            font-weight: bold;
+        }
+
+        .progress {
+            height: 10px;
+        }
+
+        .section-title {
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 10px;
+            margin-bottom: 25px;
+        }
+
+        .response-box {
+            background-color: #f8f9fa;
+            border-left: 4px solid #0d6efd;
+            padding: 10px 15px;
+            margin: 10px 0 15px 0;
+        }
+
+        .review-item {
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+
+<body>
+
+<!-- ============================= -->
+<!-- NAVIGATION BAR -->
+<!-- ============================= -->
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+
+        <a class="navbar-brand" href="#">
+            TPRM System
+        </a>
+
+        <span class="navbar-text text-white">
+            Reviewer
+        </span>
+
+    </div>
+</nav>
+
+
+<!-- ============================= -->
+<!-- MAIN CONTENT -->
+<!-- ============================= -->
+
+<div class="container mt-5 mb-5">
+
+
+    <!-- ============================= -->
+    <!-- ASSESSMENT HEADER -->
+    <!-- ============================= -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-body">
+
+            <div class="d-flex justify-content-between align-items-start">
+
+                <div>
+
+                    <h2>
+                        Review: Supplier Quality Assessment
+                    </h2>
+
+                    <p class="text-muted mb-1">
+                        Third Party:
+                        <strong>XYZ Logistics</strong>
+                    </p>
+
+                    <p class="text-muted mb-1">
+                        Assessment ID:
+                        <strong>ASM-002</strong>
+                    </p>
+
+                    <p class="text-muted mb-0">
+                        Submitted by:
+                        <strong>M. Lee</strong>
+                        on Sep 25, 2026
+                    </p>
+
+                </div>
+
+
+                <span class="badge bg-primary">
+                    Pending Review
+                </span>
+
+            </div>
+
+
+            <!-- Review Progress -->
+
+            <div class="mt-4">
+
+                <div class="d-flex justify-content-between">
+
+                    <small>
+                        Review Progress
+                    </small>
+
+                    <small>
+                        7 of 12 answers reviewed
+                    </small>
+
+                </div>
+
+
+                <div class="progress mt-2">
+
+                    <div
+                        class="progress-bar"
+                        style="width: 58%">
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <div class="row g-4">
+
+
+        <!-- ============================= -->
+        <!-- LEFT: RESPONSES + COMMENTS -->
+        <!-- ============================= -->
+
+        <div class="col-lg-7">
+
+            <div class="card shadow-sm">
+
+                <div class="card-body p-4">
+
+
+                    <div class="section-title">
+
+                        <h4>
+                            Section 1: Quality & Compliance
+                        </h4>
+
+                        <p class="text-muted mb-0">
+                            Review each response and add comments where needed.
+                        </p>
+
+                    </div>
+
+
+
+                    <!-- ============================= -->
+                    <!-- REVIEW ITEM 1 -->
+                    <!-- ============================= -->
+
+                    <div class="review-item">
+
+                        <label class="form-label fw-bold">
+                            1. Does the third party meet GMP requirements?
+                        </label>
+
+                        <div class="response-box">
+                            Yes
+                        </div>
+
+                        <div class="d-flex gap-2 align-items-center">
+                            <select class="form-select form-select-sm w-auto">
+                                <option selected>Accepted</option>
+                                <option>Needs Clarification</option>
+                                <option>Rejected</option>
+                            </select>
+                            <span class="badge bg-success">Reviewed</span>
+                        </div>
+
+                    </div>
+
+
+                    <hr>
+
+
+
+                    <!-- ============================= -->
+                    <!-- REVIEW ITEM 2 -->
+                    <!-- ============================= -->
+
+                    <div class="review-item">
+
+                        <label class="form-label fw-bold">
+                            2. Select all applicable certifications.
+                        </label>
+
+                        <div class="response-box">
+                            GMP, ISO 9001
+                        </div>
+
+                        <div class="d-flex gap-2 align-items-center">
+                            <select class="form-select form-select-sm w-auto">
+                                <option selected>Accepted</option>
+                                <option>Needs Clarification</option>
+                                <option>Rejected</option>
+                            </select>
+                            <span class="badge bg-success">Reviewed</span>
+                        </div>
+
+                    </div>
+
+
+                    <hr>
+
+
+
+                    <!-- ============================= -->
+                    <!-- REVIEW ITEM 3 (WITH COMMENT) -->
+                    <!-- ============================= -->
+
+                    <div class="review-item">
+
+                        <label class="form-label fw-bold">
+                            3. Describe the temperature control process during transport.
+                        </label>
+
+                        <div class="response-box">
+                            Products are shipped in insulated containers.
+                        </div>
+
+                        <div class="d-flex gap-2 align-items-center mb-3">
+                            <select class="form-select form-select-sm w-auto">
+                                <option>Accepted</option>
+                                <option selected>Needs Clarification</option>
+                                <option>Rejected</option>
+                            </select>
+                            <span class="badge bg-warning text-dark">Follow-up needed</span>
+                        </div>
+
+
+                        <!-- Existing Comment -->
+
+                        <div class="alert alert-light border mb-2">
+                            <small class="text-muted">D. Cohen · Sep 26, 2026</small>
+                            <div>
+                                Please describe how temperatures are monitored
+                                and what happens if a shipment goes out of range.
+                            </div>
+                        </div>
+
+
+                        <!-- New Comment -->
+
+                        <textarea
+                            class="form-control"
+                            rows="2"
+                            placeholder="Add a comment...">
+                        </textarea>
+
+                        <button type="button" class="btn btn-sm btn-outline-primary mt-2">
+                            Add Comment
+                        </button>
+
+                    </div>
+
+
+                    <hr>
+
+
+
+                    <!-- ============================= -->
+                    <!-- REVIEW ITEM 4 (NOT REVIEWED) -->
+                    <!-- ============================= -->
+
+                    <div class="review-item">
+
+                        <label class="form-label fw-bold">
+                            4. Upload supporting documentation.
+                        </label>
+
+                        <div class="response-box">
+                            <a href="#">XYZ_ISO9001_Certificate.pdf</a>
+                        </div>
+
+                        <div class="d-flex gap-2 align-items-center">
+                            <select class="form-select form-select-sm w-auto">
+                                <option selected disabled>Select decision</option>
+                                <option>Accepted</option>
+                                <option>Needs Clarification</option>
+                                <option>Rejected</option>
+                            </select>
+                            <span class="badge bg-secondary">Not reviewed</span>
+                        </div>
+
+                    </div>
+
+
+
+                    <!-- ============================= -->
+                    <!-- SECTION NAVIGATION -->
+                    <!-- ============================= -->
+
+                    <div class="d-flex justify-content-between mt-5">
+
+                        <button type="button" class="btn btn-outline-primary">
+                            ← Previous Section
+                        </button>
+
+                        <button type="button" class="btn btn-primary">
+                            Next Section →
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- ============================= -->
+        <!-- RIGHT: ASSESSMENT PANEL -->
+        <!-- ============================= -->
+
+        <div class="col-lg-5">
+
+
+            <!-- Risk Scoring -->
+
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-body p-4">
+
+                    <div class="section-title">
+                        <h4 class="mb-0">Risk Scoring</h4>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Quality & Compliance</label>
+                        <select class="form-select">
+                            <option>Low</option>
+                            <option selected>Medium</option>
+                            <option>High</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Operational</label>
+                        <select class="form-select">
+                            <option selected>Low</option>
+                            <option>Medium</option>
+                            <option>High</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Data & Security</label>
+                        <select class="form-select">
+                            <option selected>Low</option>
+                            <option>Medium</option>
+                            <option>High</option>
+                        </select>
+                    </div>
+
+
+                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                        <strong>Overall Risk Level</strong>
+                        <span class="badge bg-warning text-dark p-2">Medium</span>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Mitigation Actions -->
+
+            <div class="card shadow-sm mb-4">
+
+                <div class="card-body p-4">
+
+                    <div class="section-title">
+                        <h4 class="mb-0">Mitigation Actions</h4>
+                    </div>
+
+
+                    <ul class="list-group mb-3">
+                        <li class="list-group-item">
+                            <div class="d-flex justify-content-between">
+                                <strong>Clarify temperature control process</strong>
+                                <span class="badge bg-secondary">Open</span>
+                            </div>
+                            <small class="text-muted">Owner: XYZ Logistics · Due Oct 15, 2026</small>
+                        </li>
+                    </ul>
+
+
+                    <input
+                        type="text"
+                        class="form-control mb-2"
+                        placeholder="New mitigation action..."
+                    >
+
+                    <div class="d-flex gap-2">
+                        <input type="date" class="form-control">
+                        <button type="button" class="btn btn-outline-primary">
+                            Add
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+
+            <!-- Final Decision -->
+
+            <div class="card shadow-sm">
+
+                <div class="card-body p-4">
+
+                    <div class="section-title">
+                        <h4 class="mb-0">Assessment Decision</h4>
+                    </div>
+
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">
+                            Decision
+                            <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select">
+                            <option selected disabled>Select decision</option>
+                            <option>Approved</option>
+                            <option>Approved with Conditions</option>
+                            <option>Rejected</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Reassessment Date</label>
+                        <input type="date" class="form-control">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Summary Notes</label>
+                        <textarea
+                            class="form-control"
+                            rows="3"
+                            placeholder="Overall assessment notes...">
+                        </textarea>
+                    </div>
+
+
+                    <div class="d-flex justify-content-between">
+
+                        <button type="button" class="btn btn-outline-warning">
+                            Return for Clarification
+                        </button>
+
+                        <button type="button" class="btn btn-success">
+                            Complete Assessment
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+<!-- Bootstrap JavaScript -->
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+</script>
+
+
+</body>
+
+</html>

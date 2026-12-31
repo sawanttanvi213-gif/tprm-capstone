@@ -1,0 +1,1104 @@
+{% extends "base.html" %}
+
+{% block title %}
+Workflow Tracking | TPRM System
+{% endblock %}
+
+
+{% block content %}
+
+<h2 class="mb-1">
+    Workflow Tracking
+</h2>
+
+<p class="text-muted mb-4">
+    See where every questionnaire is in the process.
+    Click a stage to filter.
+</p>
+
+
+<!-- ===================================================== -->
+<!-- WORKFLOW STAGE CARDS                                  -->
+<!-- ===================================================== -->
+
+<div class="row g-2 mb-4" id="stageCards">
+
+    {% for status in statuses %}
+
+    <div class="col-6 col-md-4 col-lg-2">
+
+        <div
+            class="card stat-card h-100 stage-card"
+            data-status="{{ status }}"
+            role="button"
+        >
+
+            <div class="card-body py-3">
+
+                <div class="stat-label">
+
+                    {% if status == "Returned" %}
+                        {{ loop.index }}. Returned
+                        <span
+                            class="badge bg-warning text-dark ms-1"
+                            title="Correction cycle"
+                        >
+                            Correction
+                        </span>
+                    {% else %}
+                        {{ loop.index }}. {{ status }}
+                    {% endif %}
+
+                </div>
+
+                <div
+                    class="stat-value"
+                    id="count-{{ loop.index0 }}"
+                >
+                    —
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- CORRECTION CYCLE NOTE                                 -->
+<!-- ===================================================== -->
+
+<div class="alert alert-light border mb-4">
+
+    <strong>Workflow:</strong>
+
+    Assigned
+    →
+    In Progress
+    →
+    Submitted
+    →
+    Under Review
+    →
+    Approved
+    →
+    Assessed
+    →
+    Completed
+
+    <br>
+
+    <span class="text-muted small">
+        If corrections are required, the reviewer can move a questionnaire
+        from <strong>Under Review</strong> to <strong>Returned</strong>.
+        The submitter can then correct and resubmit it for another review.
+    </span>
+
+</div>
+
+
+<!-- ===================================================== -->
+<!-- FILTER INFORMATION                                    -->
+<!-- ===================================================== -->
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+
+    <div
+        id="filterLabel"
+        class="text-muted small"
+    >
+        Showing all questionnaires
+    </div>
+
+    <button
+        type="button"
+        class="btn btn-link btn-sm d-none"
+        id="clearFilter"
+    >
+        Show all
+    </button>
+
+</div>
+
+
+<div id="alertBox"></div>
+
+
+<!-- ===================================================== -->
+<!-- WORKFLOW TABLE                                        -->
+<!-- ===================================================== -->
+
+<div class="table-responsive">
+
+    <table class="table table-bordered bg-white align-middle">
+
+        <thead class="table-light">
+
+            <tr>
+
+                <th>
+                    ID
+                </th>
+
+                <th>
+                    Third Party
+                </th>
+
+                <th>
+                    Questionnaire
+                </th>
+
+                <th>
+                    Risk Submitter
+                </th>
+
+                <th style="min-width: 220px;">
+                    Progress
+                </th>
+
+                <th>
+                    Key Dates
+                </th>
+
+                <th style="min-width: 180px;">
+                    Next Action
+                </th>
+
+            </tr>
+
+        </thead>
+
+        <tbody id="workflowTable">
+        </tbody>
+
+    </table>
+
+</div>
+
+{% endblock %}
+
+
+{% block scripts %}
+
+<style>
+
+    .stage-card {
+        cursor: pointer;
+        border: 2px solid transparent;
+        transition:
+            border-color 0.15s ease,
+            transform 0.15s ease;
+    }
+
+
+    .stage-card:hover {
+        transform: translateY(-1px);
+    }
+
+
+    .stage-card.selected {
+        border-color: #0d6efd;
+    }
+
+
+    .stepper {
+        display: flex;
+        gap: 3px;
+    }
+
+
+    .stepper span {
+        flex: 1;
+        height: 8px;
+        border-radius: 4px;
+        background: #dee2e6;
+    }
+
+
+    .stepper span.done {
+        background: #198754;
+    }
+
+
+    .stepper span.current {
+        background: #0d6efd;
+    }
+
+
+    .stepper span.returned {
+        background: #ffc107;
+    }
+
+
+    .returned-note {
+        color: #856404;
+    }
+
+</style>
+
+
+<script>
+
+$(document).ready(function() {
+
+    // =====================================================
+    // API / ROLE INFORMATION
+    // =====================================================
+
+    const API = "{{ url_for('workflow.get_workflow') }}";
+
+
+    const CAN_RESPOND =
+        {{ current_user.has_role(auth.RISK_SUBMITTER) | tojson }};
+
+
+    const CAN_REVIEW =
+        {{ current_user.has_role(auth.RISK_REVIEWER) | tojson }};
+
+
+    const CAN_ADVANCE =
+        {{ current_user.has_role(auth.RISK_MANAGER) | tojson }};
+
+
+    const CAN_VIEW_ALL =
+        {{ current_user.has_role(auth.ADMIN) | tojson }};
+
+
+    // Managers/Admins can view questionnaire responses.
+    const CAN_VIEW_RESPONSES =
+        CAN_RESPOND ||
+        CAN_VIEW_ALL ||
+        CAN_ADVANCE;
+
+
+    let allItems = [];
+
+    let statuses = [];
+
+    let filter = null;
+
+
+    // =====================================================
+    // WORKFLOW STEPPER
+    // =====================================================
+
+    function stepper(item) {
+
+        let html =
+            '<div class="stepper">';
+
+
+        statuses.forEach(
+            function(status, index) {
+
+                let cls = "";
+
+
+                /*
+                 * Returned is a correction state rather than a
+                 * normal forward workflow milestone.
+                 */
+
+                if (
+                    item.status === "Returned"
+                    &&
+                    status === "Returned"
+                ) {
+
+                    cls = "returned";
+
+                }
+
+                else if (
+                    index < item.stage
+                ) {
+
+                    cls = "done";
+
+                }
+
+                else if (
+                    index === item.stage
+                ) {
+
+                    cls = "current";
+
+                }
+
+
+                html +=
+                    `<span
+                        class="${cls}"
+                        title="${escapeHtml(status)}">
+                    </span>`;
+
+            }
+        );
+
+
+        return html + "</div>";
+    }
+
+
+    // =====================================================
+    // KEY DATES
+    // =====================================================
+
+    function keyDates(item) {
+
+        const parts = [
+            `Assigned: ${
+                escapeHtml(
+                    item.assigned_date || "—"
+                )
+            }`
+        ];
+
+
+        if (item.due_date) {
+
+            parts.push(
+                `Due: ${
+                    escapeHtml(
+                        item.due_date
+                    )
+                }`
+            );
+
+        }
+
+
+        if (item.submission_date) {
+
+            parts.push(
+                `Submitted: ${
+                    escapeHtml(
+                        item.submission_date
+                    )
+                }`
+            );
+
+        }
+
+
+        if (item.review_date) {
+
+            parts.push(
+                `Reviewed: ${
+                    escapeHtml(
+                        item.review_date
+                    )
+                }`
+            );
+
+        }
+
+
+        return `
+            <small class="text-muted">
+                ${parts.join("<br>")}
+            </small>
+        `;
+    }
+
+
+    // =====================================================
+    // WAITING MESSAGE
+    // =====================================================
+
+    function waiting(text) {
+
+        return `
+            <div class="small text-muted mt-1">
+                ${escapeHtml(text)}
+            </div>
+        `;
+    }
+
+
+    // =====================================================
+    // NEXT ACTION
+    // =====================================================
+
+    function nextAction(item) {
+
+        switch (item.status) {
+
+
+            // -------------------------------------------------
+            // ASSIGNED / IN PROGRESS
+            // -------------------------------------------------
+
+            case "Assigned":
+
+            case "In Progress":
+
+                if (CAN_VIEW_RESPONSES) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-primary btn-sm"
+                            href="${item.respond_url}"
+                        >
+                            Open Questionnaire
+                        </a>
+
+                        ${
+                            CAN_RESPOND
+                                ? ""
+                                : waiting(
+                                    "Waiting on submitter"
+                                )
+                        }
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Waiting on submitter"
+                );
+
+
+            // -------------------------------------------------
+            // SUBMITTED
+            // -------------------------------------------------
+
+            case "Submitted":
+
+                if (CAN_REVIEW) {
+
+                    return `
+                        <a
+                            class="btn btn-primary btn-sm"
+                            href="${item.review_url}"
+                        >
+                            Start Review
+                        </a>
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Waiting on reviewer"
+                );
+
+
+            // -------------------------------------------------
+            // UNDER REVIEW
+            // -------------------------------------------------
+
+            case "Under Review":
+
+                if (
+                    CAN_REVIEW ||
+                    CAN_VIEW_ALL
+                ) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-primary btn-sm"
+                            href="${item.review_url}"
+                        >
+                            Continue Review
+                        </a>
+
+                        ${waiting(
+                            "Approve or return for corrections"
+                        )}
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Review in progress"
+                );
+
+
+            // -------------------------------------------------
+            // RETURNED
+            // -------------------------------------------------
+
+            case "Returned":
+
+                if (CAN_RESPOND) {
+
+                    return `
+                        <a
+                            class="btn btn-warning btn-sm"
+                            href="${item.respond_url}"
+                        >
+                            Correct & Resubmit
+                        </a>
+
+                        <div class="small returned-note mt-1">
+                            Reviewer requested corrections
+                        </div>
+                    `;
+
+                }
+
+
+                if (
+                    CAN_REVIEW ||
+                    CAN_VIEW_ALL
+                ) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-secondary btn-sm"
+                            href="${item.review_url}"
+                        >
+                            View Returned Review
+                        </a>
+
+                        ${waiting(
+                            "Waiting on submitter corrections"
+                        )}
+                    `;
+
+                }
+
+
+                if (CAN_VIEW_RESPONSES) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-secondary btn-sm"
+                            href="${item.respond_url}"
+                        >
+                            View Questionnaire
+                        </a>
+
+                        ${waiting(
+                            "Waiting on submitter corrections"
+                        )}
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Waiting on submitter corrections"
+                );
+
+
+            // -------------------------------------------------
+            // APPROVED
+            // -------------------------------------------------
+
+            case "Approved":
+
+                if (CAN_REVIEW) {
+
+                    return `
+                        <a
+                            class="btn btn-success btn-sm"
+                            href="${item.review_url}"
+                        >
+                            Complete Assessment
+                        </a>
+
+                        ${waiting(
+                            "Submission approved"
+                        )}
+                    `;
+
+                }
+
+
+                if (CAN_VIEW_ALL) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-success btn-sm"
+                            href="${item.review_url}"
+                        >
+                            View Approved Review
+                        </a>
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Approved — waiting on assessment"
+                );
+
+
+            // -------------------------------------------------
+            // ASSESSED
+            // -------------------------------------------------
+
+            case "Assessed":
+
+                if (CAN_ADVANCE) {
+
+                    return `
+                        <button
+                            class="btn btn-success btn-sm"
+                            onclick="
+                                moveTo(
+                                    ${item.instance_id},
+                                    'Completed'
+                                )
+                            "
+                        >
+                            Mark Completed
+                        </button>
+                    `;
+
+                }
+
+
+                if (
+                    CAN_REVIEW ||
+                    CAN_VIEW_ALL
+                ) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-secondary btn-sm"
+                            href="${item.review_url}"
+                        >
+                            View Assessment
+                        </a>
+
+                        ${waiting(
+                            "Waiting to be closed"
+                        )}
+                    `;
+
+                }
+
+
+                return waiting(
+                    "Waiting to be closed"
+                );
+
+
+            // -------------------------------------------------
+            // COMPLETED
+            // -------------------------------------------------
+
+            case "Completed":
+
+                if (
+                    CAN_REVIEW ||
+                    CAN_VIEW_ALL
+                ) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-secondary btn-sm"
+                            href="${item.review_url}"
+                        >
+                            View Completed Review
+                        </a>
+                    `;
+
+                }
+
+
+                if (CAN_VIEW_RESPONSES) {
+
+                    return `
+                        <a
+                            class="btn btn-outline-secondary btn-sm"
+                            href="${item.respond_url}"
+                        >
+                            View Questionnaire
+                        </a>
+                    `;
+
+                }
+
+
+                return `
+                    <span class="text-success">
+                        ✓ Completed
+                    </span>
+                `;
+
+
+            // -------------------------------------------------
+            // UNKNOWN STATUS
+            // -------------------------------------------------
+
+            default:
+
+                return `
+                    <span class="text-muted">
+                        No action available
+                    </span>
+                `;
+
+        }
+    }
+
+
+    // =====================================================
+    // STATUS DISPLAY
+    // =====================================================
+
+    function statusDisplay(item) {
+
+        if (
+            item.status === "Returned"
+        ) {
+
+            return `
+                <strong class="text-warning">
+                    Returned
+                </strong>
+
+                <span class="text-muted">
+                    (correction cycle)
+                </span>
+            `;
+
+        }
+
+
+        return `
+            <strong>
+                ${escapeHtml(item.status)}
+            </strong>
+
+            <span class="text-muted">
+                (
+                    step ${item.stage + 1}
+                    of ${statuses.length}
+                )
+            </span>
+        `;
+    }
+
+
+    // =====================================================
+    // RENDER TABLE
+    // =====================================================
+
+    function render() {
+
+        const rows = filter
+            ? allItems.filter(
+                item =>
+                    item.status === filter
+            )
+            : allItems;
+
+
+        let html = "";
+
+
+        rows.forEach(
+            function(item) {
+
+                html += `
+                    <tr>
+
+                        <td>
+                            ${item.instance_id}
+                        </td>
+
+
+                        <td>
+                            ${
+                                escapeHtml(
+                                    item.third_party_name
+                                )
+                            }
+                        </td>
+
+
+                        <td>
+                            ${
+                                escapeHtml(
+                                    item.template_name
+                                )
+                            }
+                        </td>
+
+
+                        <td>
+                            ${
+                                escapeHtml(
+                                    item.assigned_to_name
+                                    ||
+                                    "—"
+                                )
+                            }
+                        </td>
+
+
+                        <td>
+
+                            ${stepper(item)}
+
+                            <div class="small mt-1">
+
+                                ${statusDisplay(item)}
+
+                                ${
+                                    item.overdue
+                                        ? `
+                                            <span
+                                                class="
+                                                    badge
+                                                    bg-danger
+                                                    ms-1
+                                                "
+                                            >
+                                                Overdue
+                                            </span>
+                                          `
+                                        : ""
+                                }
+
+                            </div>
+
+                        </td>
+
+
+                        <td>
+                            ${keyDates(item)}
+                        </td>
+
+
+                        <td>
+                            ${nextAction(item)}
+                        </td>
+
+                    </tr>
+                `;
+
+            }
+        );
+
+
+        const empty = filter
+            ? `No questionnaires are ${
+                escapeHtml(filter)
+              }.`
+            : "No questionnaires assigned yet.";
+
+
+        $("#workflowTable").html(
+            html ||
+            emptyRow(
+                7,
+                empty
+            )
+        );
+
+
+        // ---------------------------------------------
+        // Filter card selection
+        // ---------------------------------------------
+
+        $(".stage-card").removeClass(
+            "selected"
+        );
+
+
+        if (filter) {
+
+            $(
+                `.stage-card[data-status="${filter}"]`
+            ).addClass(
+                "selected"
+            );
+
+
+            $("#filterLabel").text(
+                `Showing: ${filter}`
+            );
+
+
+            $("#clearFilter").removeClass(
+                "d-none"
+            );
+
+        }
+
+        else {
+
+            $("#filterLabel").text(
+                "Showing all questionnaires"
+            );
+
+
+            $("#clearFilter").addClass(
+                "d-none"
+            );
+
+        }
+    }
+
+
+    // =====================================================
+    // LOAD WORKFLOW DATA
+    // =====================================================
+
+    function load() {
+
+        $.getJSON(API)
+
+            .done(
+                function(data) {
+
+                    statuses =
+                        data.statuses;
+
+                    allItems =
+                        data.items;
+
+
+                    statuses.forEach(
+                        function(status, index) {
+
+                            $(
+                                `#count-${index}`
+                            ).text(
+                                data.counts[status]
+                                || 0
+                            );
+
+                        }
+                    );
+
+
+                    render();
+
+                }
+            )
+
+            .fail(
+                function(xhr) {
+
+                    showError(
+                        "#alertBox",
+                        xhr
+                    );
+
+                }
+            );
+    }
+
+
+    // =====================================================
+    // MANUAL STATUS CHANGE
+    // =====================================================
+
+    window.moveTo = function(
+        id,
+        status
+    ) {
+
+        if (
+            !confirm(
+                `Move questionnaire #${id} to ${status}?`
+            )
+        ) {
+
+            return;
+
+        }
+
+
+        postJSON(
+            `${API}/${id}/status`,
+            {
+                status: status
+            }
+        )
+
+        .done(
+            function(res) {
+
+                $("#alertBox").html(
+                    `
+                        <div class="alert alert-success">
+                            ${
+                                escapeHtml(
+                                    res.message
+                                )
+                            }.
+                        </div>
+                    `
+                );
+
+
+                load();
+
+            }
+        )
+
+        .fail(
+            function(xhr) {
+
+                showError(
+                    "#alertBox",
+                    xhr
+                );
+
+            }
+        );
+    };
+
+
+    // =====================================================
+    // FILTER EVENTS
+    // =====================================================
+
+    $(".stage-card").click(
+        function() {
+
+            const selectedStatus =
+                $(this).data(
+                    "status"
+                );
+
+
+            filter =
+                filter === selectedStatus
+                    ? null
+                    : selectedStatus;
+
+
+            render();
+
+        }
+    );
+
+
+    $("#clearFilter").click(
+        function() {
+
+            filter = null;
+
+            render();
+
+        }
+    );
+
+
+    // =====================================================
+    // INITIAL LOAD
+    // =====================================================
+
+    load();
+
+});
+
+</script>
+
+{% endblock %}

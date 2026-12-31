@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Questionnaires | TPRM System{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0">Questionnaire Templates</h2>
+    <a href="{{ url_for('questionnaires.new_template') }}" class="btn btn-primary">+ New Template</a>
+</div>
+
+<div id="alertBox"></div>
+
+<table class="table table-bordered bg-white">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Version</th>
+            <th>Status</th>
+            <th>Questions</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="templateTable"></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const API = "{{ url_for('questionnaires.get_templates') }}";
+    const EDIT_URL = "{{ url_for('questionnaires.edit_template', template_id=0) }}";
+
+    function loadTemplates() {
+        $.getJSON(API)
+            .done(function(rows) {
+                let html = "";
+                rows.forEach(function(t) {
+                    // Assigned templates are read-only in the builder
+                    const assigned = t.assigned_count > 0;
+                    const editUrl = EDIT_URL.replace("/0/", `/${t.template_id}/`);
+                    html += `<tr>
+                        <td>${t.template_id}</td>
+                        <td>${escapeHtml(t.template_name)}</td>
+                        <td>${escapeHtml(t.description || "")}</td>
+                        <td>${t.version}</td>
+                        <td>${escapeHtml(t.status)}</td>
+                        <td>${t.question_count}</td>
+                        <td class="text-nowrap">
+                            <a class="btn btn-outline-primary btn-sm" href="${editUrl}">${assigned ? "View" : "Edit"}</a>
+                            ${assigned ? "" : `<button class="btn btn-danger btn-sm" onclick="deleteTemplate(${t.template_id})">Delete</button>`}
+                        </td>
+                    </tr>`;
+                });
+                $("#templateTable").html(html || emptyRow(7, "No templates yet."));
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    }
+
+    window.deleteTemplate = function(id) {
+        if (!confirm("Delete this template and all of its sections and questions?")) return;
+        $.ajax({ url: `${API}/${id}`, type: "DELETE" })
+            .done(loadTemplates)
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    };
+
+    loadTemplates();
+});
+</script>
+{% endblock %}

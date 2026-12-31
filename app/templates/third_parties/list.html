@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Third Parties | TPRM System{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Third Parties</h2>
+
+<div class="card mb-4">
+    <div class="card-header">Add Third Party</div>
+    <div class="card-body">
+        <form id="thirdPartyForm" class="row g-3">
+            <div class="col-md-4">
+                <label for="name" class="form-label">Name</label>
+                <input type="text" class="form-control" id="name" required>
+            </div>
+            <div class="col-md-4">
+                <label for="category" class="form-label">Category</label>
+                <input type="text" class="form-control" id="category">
+            </div>
+            <div class="col-md-4">
+                <label for="contact_information" class="form-label">Contact</label>
+                <input type="text" class="form-control" id="contact_information">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Add Third Party</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="alertBox"></div>
+
+<table class="table table-bordered bg-white">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Contact</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="thirdPartyTable"></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const API = "{{ url_for('third_parties.get_third_parties') }}";
+
+    function loadThirdParties() {
+        $.getJSON(API)
+            .done(function(rows) {
+                let html = "";
+                rows.forEach(function(tp) {
+                    html += `<tr>
+                        <td>${tp.third_party_id}</td>
+                        <td>${escapeHtml(tp.name)}</td>
+                        <td>${escapeHtml(tp.category || "")}</td>
+                        <td>${escapeHtml(tp.contact_information || "")}</td>
+                        <td>${escapeHtml(tp.status)}</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="deleteThirdParty(${tp.third_party_id})">Delete</button></td>
+                    </tr>`;
+                });
+                $("#thirdPartyTable").html(html || emptyRow(6, "No third parties yet."));
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    }
+
+    window.deleteThirdParty = function(id) {
+        $.ajax({ url: `${API}/${id}`, type: "DELETE" })
+            .done(loadThirdParties)
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    };
+
+    $("#thirdPartyForm").submit(function(event) {
+        event.preventDefault();
+        postJSON(API, {
+            name: $("#name").val(),
+            category: $("#category").val(),
+            contact_information: $("#contact_information").val()
+        })
+            .done(function() { $("#thirdPartyForm")[0].reset(); loadThirdParties(); })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    });
+
+    loadThirdParties();
+});
+</script>
+{% endblock %}

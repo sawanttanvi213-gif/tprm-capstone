@@ -1,0 +1,696 @@
+{% extends "base.html" %}
+{% block title %}Questionnaire Builder | TPRM System{% endblock %}
+
+{% block content %}
+<div class="builder-container mx-auto">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
+        <div>
+            <h2 class="mb-1">Questionnaire Builder</h2>
+            <p class="text-muted mb-0">Create a reusable assessment template and organize its questions.</p>
+        </div>
+        <a href="{{ url_for('questionnaires.list_templates') }}" class="btn btn-link px-0">&larr; All templates</a>
+    </div>
+
+    <div id="message" role="status" aria-live="polite"></div>
+
+    <div id="lockedNotice" class="alert alert-info d-none">
+        This template has been assigned to a third party, so it is read-only.
+        To make changes, create a new version.
+        <button id="newVersion" type="button" class="btn btn-sm btn-primary ms-2">Create New Version</button>
+    </div>
+
+    <div id="builder"
+         data-template-id="{{ template_id or '' }}"
+         data-question-types='{{ question_types | tojson }}'
+         data-option-types='{{ option_types | tojson }}'
+         data-default-thresholds='{{ default_thresholds | tojson }}'>
+        <div class="card shadow-sm mb-4">
+            <div class="card-body p-4">
+                <div class="section-title d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Template Details</h4>
+                    <span id="templateMeta" class="text-muted small"></span>
+                </div>
+                <div class="mb-3">
+                    <label for="templateName" class="form-label fw-bold">Template Name <span class="text-danger">*</span></label>
+                    <input id="templateName" class="form-control" maxlength="150" placeholder="e.g., External Manufacturer Assessment" required>
+                </div>
+                <div>
+                    <label for="templateDescription" class="form-label fw-bold">Template Description</label>
+                    <textarea id="templateDescription" class="form-control" rows="3" placeholder="Describe when this questionnaire should be used"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-body p-4">
+                <h4 class="mb-1">Risk Scoring</h4>
+                <p class="text-muted small">
+                    Scores run from 0 (no risk) to 100 (highest risk). Give each section a weight, its share of the
+                    total score, so that sections add up to 100%. Then give each question a weight, its share of its
+                    section, so that the questions in each section add up to 100%. Use 0% for anything that isn't scored.
+                    Each answer option of a weighted choice question needs a risk value from 0 to 100. Reviewers score
+                    text answers. A weighted question left unanswered counts as 100.
+                </p>
+                <div class="fw-bold mb-2">Risk tiers <span class="fw-normal text-muted small">(lowest score in each tier)</span></div>
+                <div class="row g-3 align-items-end">
+                    <div class="col-sm-4">
+                        <label for="lowThreshold" class="form-label">Low from</label>
+                        <input id="lowThreshold" class="form-control" value="0" disabled>
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="mediumThreshold" class="form-label">Medium from <span class="text-danger">*</span></label>
+                        <input id="mediumThreshold" type="number" class="form-control" min="0" max="100" step="any" required>
+                    </div>
+                    <div class="col-sm-4">
+                        <label for="highThreshold" class="form-label">High from <span class="text-danger">*</span></label>
+                        <input id="highThreshold" type="number" class="form-control" min="0" max="100" step="any" required>
+                    </div>
+                </div>
+                <p id="tierSummary" class="small text-muted mt-2 mb-0"></p>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Questionnaire Sections</h4>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span id="sectionTotal" class="badge"></span>
+                <button id="splitSections" type="button" class="btn btn-outline-secondary">Split Section Weights Evenly</button>
+                <button id="addSection" type="button" class="btn btn-outline-primary">+ Add Section</button>
+            </div>
+        </div>
+        <p class="text-muted small">Edit questions directly below. Add questions within a section, and use Move Up / Move Down to set their order. Changes are applied when you save the template.</p>
+        <div id="sections"></div>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <button id="cancel" type="button" class="btn btn-outline-secondary">Cancel</button>
+            <button id="save" type="button" class="btn btn-primary">Save Template</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const API = "{{ url_for('questionnaires.get_templates') }}";
+    const LIST_URL = "{{ url_for('questionnaires.list_templates') }}";
+    const EDIT_URL = "{{ url_for('questionnaires.edit_template', template_id=0) }}";
+    // Server values come in as data- attributes (jQuery parses the JSON)
+    const $builder = $("#builder");
+    const types = $builder.data("questionTypes");
+    const optionTypes = $builder.data("optionTypes");
+    const defaultThresholds = $builder.data("defaultThresholds");
+    const usesOptions = type => optionTypes.includes(type);
+    const editUrl = templateId => EDIT_URL.replace("/0/", `/${templateId}/`);
+
+    // Weights and risk values are kept as the typed text; num() reads them.
+    const num = value => (value === "" || value === null || value === undefined || isNaN(Number(value))) ? null : Number(value);
+    const round2 = value => Math.round(value * 100) / 100;
+    const fmt = value => String(round2(value));
+    const isHundred = total => Math.abs(total - 100) <= 0.01;
+    const newOption = text => ({ text, score: "" });
+
+    let templateId = $builder.data("templateId") || null;
+    let locked = false;
+    let dirty = false;
+    let busy = false;
+    const disabledStates = new WeakMap();
+
+    function focusControl(controlId) {
+        const control = document.getElementById(controlId);
+        if (control) {
+            control.focus({ preventScroll: true });
+            control.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }
+    function setBusy(value) {
+        busy = value;
+        $("#builder").attr("aria-busy", value);
+        $("#builder").find("input, textarea, select, button").not("#cancel").each(function() {
+            if (value) {
+                disabledStates.set(this, this.disabled);
+                this.disabled = true;
+            } else {
+                this.disabled = locked || (disabledStates.has(this) ? disabledStates.get(this) : this.disabled);
+                disabledStates.delete(this);
+            }
+        });
+    }
+
+    // In-page model of the template's sections and questions.
+    // Local ids only label form controls; the server assigns database ids on save.
+    const sections = document.getElementById("sections");
+    let nextId = 0;
+    const id = () => ++nextId;
+    let model = [];
+
+    function showMessage(message, kind = "success") {
+        $("#message").html(`<div class="alert alert-${kind}">${escapeHtml(message)}</div>`);
+        document.getElementById("message").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function showRequestError(xhr) {
+        showError("#message", xhr);
+        document.getElementById("message").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    function button(label, action, title, disabled = false) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = "btn btn-sm btn-outline-secondary";
+        element.textContent = label;
+        element.title = title || label;
+        element.setAttribute("aria-label", title || label);
+        element.disabled = disabled;
+        if (label.startsWith("Delete")) element.className = "btn btn-sm btn-outline-danger";
+        element.addEventListener("click", action);
+        return element;
+    }
+    // Change the model's shape and redraw the form
+    function update(controlId) {
+        dirty = true;
+        $("#message").empty();
+        render();
+        if (controlId) focusControl(controlId);
+    }
+    function move(items, index, offset) {
+        const target = index + offset;
+        if (target < 0 || target >= items.length) return;
+        [items[index], items[target]] = [items[target], items[index]];
+        const item = items[target];
+        update(item.questions ? `section-${item.id}` : `question-${item.id}`);
+    }
+    function field(label, control) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "mb-3";
+        const heading = document.createElement("label");
+        heading.className = "form-label fw-bold";
+        heading.textContent = label;
+        heading.htmlFor = control.id;
+        wrapper.append(heading, control);
+        return wrapper;
+    }
+    function input(value, onChange, name, maxLength) {
+        const control = document.createElement("input");
+        control.type = "text";
+        control.className = "form-control";
+        control.id = name;
+        control.value = value;
+        if (maxLength) control.maxLength = maxLength;
+        control.addEventListener("input", () => onChange(control.value));
+        return control;
+    }
+    function numberInput(value, onChange, name, label) {
+        const control = document.createElement("input");
+        control.type = "number";
+        control.className = "form-control";
+        control.id = name;
+        control.min = 0;
+        control.max = 100;
+        control.step = "any";
+        control.value = value;
+        if (label) control.setAttribute("aria-label", label);
+        control.addEventListener("input", () => onChange(control.value));
+        return control;
+    }
+    // Number input with a unit after it, e.g. [ 40 ][ % of total ]
+    function withUnit(control, unit) {
+        const group = document.createElement("div");
+        group.className = "input-group";
+        const text = document.createElement("span");
+        text.className = "input-group-text";
+        text.textContent = unit;
+        group.append(control, text);
+        return group;
+    }
+    // Labelled field whose control sits inside an input group (field() moves
+    // the control into the wrapper, so put it back at the front of the group)
+    function fieldGroup(label, control, group) {
+        const wrapper = field(label, control);
+        wrapper.replaceChild(group, control);
+        group.prepend(control);
+        return wrapper;
+    }
+    function badge(id) {
+        const element = document.createElement("span");
+        element.id = id;
+        element.className = "badge";
+        return element;
+    }
+    function setTotal(element, total, prefix) {
+        if (!element) return;
+        element.className = `badge ${isHundred(total) ? "text-bg-success" : "text-bg-warning"}`;
+        element.textContent = `${prefix} ${fmt(total)}%`;
+    }
+    // Split 100% evenly across items, giving any rounding remainder to the last
+    function splitEvenly(items) {
+        if (!items.length) return;
+        const share = Math.floor(10000 / items.length) / 100;
+        items.forEach((item, index) => {
+            item.weight = String(index === items.length - 1 ? round2(100 - share * (items.length - 1)) : share);
+        });
+    }
+
+    // Update totals and each question's share of the score without redrawing
+    function refreshTotals() {
+        const sectionTotal = model.reduce((sum, section) => sum + (num(section.weight) || 0), 0);
+        setTotal(document.getElementById("sectionTotal"), sectionTotal, "Sections total");
+        model.forEach(section => {
+            const sectionWeight = num(section.weight) || 0;
+            const questionTotal = section.questions.reduce((sum, question) => sum + (num(question.weight) || 0), 0);
+            const totalBadge = document.getElementById(`question-total-${section.id}`);
+            if (totalBadge && sectionWeight === 0) {
+                totalBadge.className = "badge text-bg-secondary";
+                totalBadge.textContent = "Section not scored";
+            } else {
+                setTotal(totalBadge, questionTotal, "Questions total");
+            }
+            section.questions.forEach(question => {
+                const share = document.getElementById(`share-${question.id}`);
+                if (share) {
+                    share.textContent = `= ${fmt(sectionWeight * (num(question.weight) || 0) / 100)}% of the total score`;
+                }
+            });
+        });
+        const medium = num($("#mediumThreshold").val());
+        const high = num($("#highThreshold").val());
+        $("#tierSummary").text(
+            medium !== null && high !== null && 0 < medium && medium < high && high <= 100
+                ? `Low: 0 to below ${fmt(medium)} · Medium: ${fmt(medium)} to below ${fmt(high)} · High: ${fmt(high)} to 100`
+                : ""
+        );
+    }
+
+    function textarea(value, onChange, name) {
+        const control = document.createElement("textarea");
+        control.className = "form-control";
+        control.rows = 2;
+        control.id = name;
+        control.value = value;
+        control.addEventListener("input", () => onChange(control.value));
+        return control;
+    }
+
+    function render() {
+        sections.replaceChildren();
+        model.forEach((section, si) => {
+            const card = document.createElement("div");
+            card.className = "card builder-section shadow-sm mb-4";
+            const body = document.createElement("div");
+            body.className = "card-body p-4";
+            const header = document.createElement("div");
+            header.className = "section-title d-flex flex-wrap justify-content-between gap-2 align-items-center";
+            const title = document.createElement("h4");
+            title.className = "mb-0";
+            title.textContent = `Section ${si + 1}`;
+            const actions = document.createElement("div");
+            actions.className = "d-flex flex-wrap gap-2";
+            actions.append(
+                button("↑ Move Up", () => move(model, si, -1), "Move section up", si === 0),
+                button("↓ Move Down", () => move(model, si, 1), "Move section down", si === model.length - 1),
+                button("Delete Section", () => { if (confirm("Delete this section and its questions?")) { model.splice(si, 1); update(model.length ? `section-${model[Math.min(si, model.length - 1)].id}` : "addSection"); } }, "Delete section")
+            );
+            header.append(title, actions);
+
+            const weightRow = document.createElement("div");
+            weightRow.className = "row g-3 align-items-end mb-3";
+            const weightCol = document.createElement("div");
+            weightCol.className = "col-md-5";
+            const sectionWeight = numberInput(section.weight, value => section.weight = value, `weight-${section.id}`);
+            const sectionWeightField = fieldGroup("Section Weight (required)", sectionWeight, withUnit(sectionWeight, "% of total score"));
+            sectionWeightField.classList.replace("mb-3", "mb-0");
+            weightCol.append(sectionWeightField);
+            const splitCol = document.createElement("div");
+            splitCol.className = "col-md-7 d-flex flex-wrap gap-2 align-items-center";
+            const splitQuestions = button("Split Question Weights Evenly", () => {
+                splitEvenly(section.questions);
+                update(section.questions.length ? `qweight-${section.questions[0].id}` : `weight-${section.id}`);
+            }, "Split this section's question weights evenly", !section.questions.length);
+            splitQuestions.id = `split-${section.id}`;
+            splitCol.append(badge(`question-total-${section.id}`), splitQuestions);
+            weightRow.append(weightCol, splitCol);
+
+            body.append(
+                header,
+                field("Section Name (required)", input(section.name, value => section.name = value, `section-${section.id}`, 150)),
+                field("Section Description", textarea(section.description, value => section.description = value, `section-description-${section.id}`)),
+                weightRow
+            );
+            if (!section.questions.length) {
+                const emptyQuestions = document.createElement("p");
+                emptyQuestions.className = "text-muted";
+                emptyQuestions.textContent = "No questions in this section. Select Add Question below.";
+                body.append(emptyQuestions);
+            }
+
+            section.questions.forEach((question, qi) => {
+                const panel = document.createElement("div");
+                panel.className = "card question-card mb-3";
+                const content = document.createElement("div");
+                content.className = "card-body";
+                const top = document.createElement("div");
+                top.className = "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3";
+                const number = document.createElement("strong");
+                number.textContent = `Question ${qi + 1}`;
+                const tools = document.createElement("div");
+                tools.className = "d-flex flex-wrap gap-2";
+                tools.append(
+                    button("Edit", () => focusControl(`question-${question.id}`), "Edit question text"),
+                    button("↑ Move Up", () => move(section.questions, qi, -1), "Move question up", qi === 0),
+                    button("↓ Move Down", () => move(section.questions, qi, 1), "Move question down", qi === section.questions.length - 1),
+                    button("Delete Question", () => {
+                        if (!confirm("Delete this question and its answer options?")) return;
+                        section.questions.splice(qi, 1);
+                        update(section.questions.length ? `question-${section.questions[Math.min(qi, section.questions.length - 1)].id}` : `add-question-${section.id}`);
+                    }, "Delete question")
+                );
+                top.append(number, tools);
+                content.append(top, field("Question Text (required)", textarea(question.text, value => question.text = value, `question-${question.id}`)));
+
+                const row = document.createElement("div");
+                row.className = "row g-3 mb-3";
+                const typeCol = document.createElement("div");
+                typeCol.className = "col-md-4";
+                const select = document.createElement("select");
+                select.className = "form-select";
+                select.id = `type-${question.id}`;
+                types.forEach(([value, label]) => {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label;
+                    option.selected = question.type === value;
+                    select.append(option);
+                });
+                select.addEventListener("change", () => {
+                    question.type = select.value;
+                    if (usesOptions(question.type) && !question.options.length) question.options = [newOption("Option 1")];
+                    update(select.id);
+                });
+                typeCol.append(field("Question Type", select));
+                const questionWeightCol = document.createElement("div");
+                questionWeightCol.className = "col-md-4";
+                const questionWeight = numberInput(question.weight, value => question.weight = value, `qweight-${question.id}`);
+                const questionWeightField = fieldGroup("Weight", questionWeight, withUnit(questionWeight, "% of section"));
+                questionWeightField.classList.replace("mb-3", "mb-1");
+                const share = document.createElement("div");
+                share.id = `share-${question.id}`;
+                share.className = "small text-muted";
+                questionWeightCol.append(questionWeightField, share);
+                const requiredCol = document.createElement("div");
+                requiredCol.className = "col-md-4 d-flex align-items-center";
+                const check = document.createElement("div");
+                check.className = "form-check form-switch";
+                const toggle = document.createElement("input");
+                toggle.type = "checkbox";
+                toggle.className = "form-check-input";
+                toggle.id = `required-${question.id}`;
+                toggle.checked = question.required;
+                toggle.addEventListener("change", () => {
+                    question.required = toggle.checked;
+                    toggleLabel.textContent = toggle.checked ? "Required — answer needed" : "Optional — answer may be skipped";
+                });
+                const toggleLabel = document.createElement("label");
+                toggleLabel.className = "form-check-label";
+                toggleLabel.htmlFor = toggle.id;
+                toggleLabel.textContent = question.required ? "Required — answer needed" : "Optional — answer may be skipped";
+                check.append(toggle, toggleLabel);
+                requiredCol.append(check);
+                row.append(typeCol, questionWeightCol, requiredCol);
+                content.append(row);
+
+                if (usesOptions(question.type)) {
+                    const label = document.createElement("div");
+                    label.className = "fw-bold mb-2";
+                    label.textContent = "Answer Options (at least one; each must be unique)";
+                    const scoreHint = document.createElement("div");
+                    scoreHint.className = "small text-muted mb-2";
+                    scoreHint.textContent = "Risk value per answer: 0 = no risk, 100 = highest risk. Required when the question has weight.";
+                    content.append(label, scoreHint);
+                    question.options.forEach((option, oi) => {
+                        const optionRow = document.createElement("div");
+                        optionRow.className = "input-group mb-2";
+                        const optionInput = input(option.text, text => option.text = text, `option-${question.id}-${oi}`, 255);
+                        optionInput.setAttribute("aria-label", `Option ${oi + 1} for question ${qi + 1}`);
+                        const riskLabel = document.createElement("span");
+                        riskLabel.className = "input-group-text";
+                        riskLabel.textContent = "Risk";
+                        const scoreInput = numberInput(option.score, value => option.score = value, `score-${question.id}-${oi}`,
+                            `Risk value for option ${oi + 1} of question ${qi + 1}`);
+                        scoreInput.classList.add("option-score");
+                        optionRow.append(optionInput, riskLabel, scoreInput, button("Remove", () => {
+                            question.options.splice(oi, 1);
+                            update(`option-${question.id}-${Math.min(oi, question.options.length - 1)}`);
+                        }, `Remove option ${oi + 1}; at least one option is required`, question.options.length === 1));
+                        content.append(optionRow);
+                    });
+                    const addOption = document.createElement("button");
+                    addOption.type = "button";
+                    addOption.className = "btn btn-sm btn-outline-primary";
+                    addOption.textContent = "+ Add Option";
+                    addOption.addEventListener("click", () => { question.options.push(newOption("")); update(`option-${question.id}-${question.options.length - 1}`); });
+                    content.append(addOption);
+                } else {
+                    const hint = document.createElement("p");
+                    hint.className = "text-muted small mb-0";
+                    hint.textContent = (question.type === "textarea"
+                        ? "Submitters will enter a written answer."
+                        : "Submitters will enter a short answer.")
+                        + " If the question has weight, the reviewer scores the answer from 0 to 100.";
+                    content.append(hint);
+                }
+                panel.append(content);
+                body.append(panel);
+            });
+            const addQuestion = document.createElement("button");
+            addQuestion.type = "button";
+            addQuestion.id = `add-question-${section.id}`;
+            addQuestion.className = "btn btn-primary";
+            addQuestion.textContent = "+ Add Question";
+            addQuestion.addEventListener("click", () => {
+                section.questions.push({ id: id(), text: "", type: "radio", required: false, weight: "", options: [newOption("Option 1")] });
+                update(`question-${section.questions[section.questions.length - 1].id}`);
+            });
+            body.append(addQuestion);
+            card.append(body);
+            sections.append(card);
+        });
+        if (!model.length) {
+            const empty = document.createElement("div");
+            empty.className = "alert alert-light border";
+            empty.textContent = "No sections yet. Select Add Section to begin.";
+            sections.append(empty);
+        }
+        if (locked) {
+            $("#builder").find("input, textarea, select, button").not("#cancel").prop("disabled", true);
+        }
+        $("#splitSections").prop("disabled", locked || !model.length);
+        refreshTotals();
+    }
+
+    // Convert the API's template into the in-page model
+    function loadTemplate(template) {
+        $("#templateName").val(template.template_name);
+        $("#templateDescription").val(template.description || "");
+        $("#templateMeta").text(`Version ${template.version} · ${template.status}`);
+        const text = value => value === null || value === undefined ? "" : String(value);
+        $("#mediumThreshold").val(text(template.medium_threshold ?? defaultThresholds.medium));
+        $("#highThreshold").val(text(template.high_threshold ?? defaultThresholds.high));
+        model = template.sections.map(section => ({
+            id: id(),
+            name: section.section_name,
+            description: section.description || "",
+            weight: text(section.weight),
+            questions: section.questions.map(question => ({
+                id: id(),
+                text: question.question_text,
+                type: question.question_type,
+                required: question.required,
+                weight: text(question.weight),
+                options: question.options.map(option => ({ text: option.option_text, score: text(option.score_value) }))
+            }))
+        }));
+        locked = template.assigned_count > 0;
+        $("#lockedNotice").toggleClass("d-none", !locked);
+        if (locked && template.scoring_errors.length) {
+            $("#lockedNotice").append(
+                $("<div class='mt-2'>").text("Risk scoring isn't set up for this version, so it can't be assigned or scored. Create a new version to add weights.")
+            );
+        }
+        $("#save").toggleClass("d-none", locked);
+        $("#cancel").text(locked ? "Back" : "Cancel");
+        dirty = false;
+        render();
+    }
+
+    function payload() {
+        return {
+            template_name: $("#templateName").val().trim(),
+            description: $("#templateDescription").val().trim(),
+            medium_threshold: num($("#mediumThreshold").val()),
+            high_threshold: num($("#highThreshold").val()),
+            sections: model.map(section => ({
+                section_name: section.name.trim(),
+                description: section.description.trim(),
+                weight: num(section.weight),
+                questions: section.questions.map(question => ({
+                    question_text: question.text.trim(),
+                    question_type: question.type,
+                    required: question.required,
+                    weight: num(question.weight) || 0,
+                    options: usesOptions(question.type)
+                        ? question.options.map(option => ({ option_text: option.text.trim(), score_value: num(option.score) }))
+                        : []
+                }))
+            }))
+        };
+    }
+
+    function validate(data) {
+        $("#builder .is-invalid").removeClass("is-invalid").removeAttr("aria-invalid aria-describedby");
+        $("#builder .invalid-feedback").remove();
+        let firstInvalid = null;
+        function invalid(controlId, message) {
+            const control = document.getElementById(controlId);
+            if (!control) return;
+            control.classList.add("is-invalid");
+            control.setAttribute("aria-invalid", "true");
+            const feedback = document.createElement("div");
+            feedback.id = `${controlId}-error`;
+            feedback.className = "invalid-feedback d-block";
+            feedback.textContent = message;
+            control.setAttribute("aria-describedby", feedback.id);
+            control.parentElement.append(feedback);
+            if (!firstInvalid) firstInvalid = controlId;
+        }
+        if (!data.template_name) invalid("templateName", "Enter a template name.");
+        const inRange = value => value !== null && value >= 0 && value <= 100;
+        const medium = data.medium_threshold;
+        const high = data.high_threshold;
+        if (!inRange(medium)) invalid("mediumThreshold", "Enter a score from 0 to 100.");
+        if (!inRange(high)) invalid("highThreshold", "Enter a score from 0 to 100.");
+        if (inRange(medium) && inRange(high) && !(0 < medium && medium < high)) {
+            invalid("highThreshold", "Medium must start above 0, and High must start above Medium.");
+        }
+        if (!data.sections.length) {
+            showMessage("Add a section before saving the template.", "warning");
+            focusControl("addSection");
+            return false;
+        }
+        data.sections.forEach((section, si) => {
+            const local = model[si];
+            if (!section.section_name) invalid(`section-${local.id}`, "Enter a section name.");
+            if (!inRange(section.weight)) invalid(`weight-${local.id}`, "Enter a weight from 0 to 100 (0 if this section isn't scored).");
+            const sectionScored = (section.weight || 0) > 0;
+            section.questions.forEach((question, qi) => {
+                const localQuestion = local.questions[qi];
+                if (!question.question_text) invalid(`question-${localQuestion.id}`, "Enter the question text.");
+                if (!inRange(question.weight)) invalid(`qweight-${localQuestion.id}`, "Enter a weight from 0 to 100.");
+                else if (!sectionScored && question.weight > 0) invalid(`qweight-${localQuestion.id}`, "This section has 0% weight, so its questions can't carry weight.");
+                if (usesOptions(question.question_type)) {
+                    const seen = new Set();
+                    question.options.forEach((option, oi) => {
+                        const optionText = option.option_text;
+                        if (!optionText) invalid(`option-${localQuestion.id}-${oi}`, "Enter an answer option.");
+                        else if (seen.has(optionText.toLowerCase())) invalid(`option-${localQuestion.id}-${oi}`, "Use a unique answer option.");
+                        seen.add(optionText.toLowerCase());
+                        if (option.score_value !== null && !inRange(option.score_value)) invalid(`score-${localQuestion.id}-${oi}`, "Use a risk value from 0 to 100.");
+                        else if (sectionScored && question.weight > 0 && option.score_value === null) invalid(`score-${localQuestion.id}-${oi}`, "Enter a risk value from 0 to 100.");
+                    });
+                    if (!question.options.length) invalid(`type-${localQuestion.id}`, "Add at least one answer option.");
+                }
+            });
+            if (sectionScored) {
+                const questionTotal = section.questions.reduce((sum, question) => sum + (question.weight || 0), 0);
+                if (!section.questions.length) invalid(`weight-${local.id}`, "Add questions to this section, or set its weight to 0.");
+                else if (!isHundred(questionTotal)) invalid(`qweight-${local.questions[0].id}`, `Question weights in this section add up to ${fmt(questionTotal)}%, not 100%.`);
+            }
+        });
+        const sectionTotal = data.sections.reduce((sum, section) => sum + (section.weight || 0), 0);
+        if (!isHundred(sectionTotal)) invalid(`weight-${model[0].id}`, `Section weights add up to ${fmt(sectionTotal)}%, not 100%.`);
+        if (firstInvalid) {
+            showMessage("Please correct the highlighted fields before saving.", "warning");
+            focusControl(firstInvalid);
+            return false;
+        }
+        return true;
+    }
+
+    // Typing in any field counts as an unsaved change
+    $("#builder").on("input change", "input, textarea, select", function() {
+        dirty = true;
+        refreshTotals();
+        $("#message").empty();
+        $(this).removeClass("is-invalid").removeAttr("aria-invalid aria-describedby");
+        document.getElementById(`${this.id}-error`)?.remove();
+    });
+
+    $("#addSection").on("click", function() {
+        model.push({ id: id(), name: "", description: "", weight: "", questions: [] });
+        update(`section-${model[model.length - 1].id}`);
+    });
+
+    $("#splitSections").on("click", function() {
+        splitEvenly(model);
+        update(model.length ? `weight-${model[0].id}` : "addSection");
+    });
+
+    $("#save").on("click", function() {
+        if (busy || locked) return;
+        const data = payload();
+        if (!validate(data)) return;
+        const $save = $(this).text("Saving…");
+        setBusy(true);
+        const request = templateId ? putJSON(`${API}/${templateId}`, data) : postJSON(API, data);
+        request
+            .done(function(result) {
+                if (!templateId) {
+                    templateId = result.template_id;
+                    history.replaceState(null, "", editUrl(templateId));
+                    $("#templateMeta").text("Version 1 · Draft");
+                }
+                dirty = false;
+                showMessage(`Template “${data.template_name}” saved.`);
+            })
+            .fail(showRequestError)
+            .always(function() { setBusy(false); $save.text("Save Template"); });
+    });
+
+    $("#newVersion").on("click", function() {
+        const $version = $(this).prop("disabled", true).text("Creating Version…");
+        postJSON(`${API}/${templateId}/versions`, {})
+            .done(function(result) { window.location = editUrl(result.template_id); })
+            .fail(function(xhr) {
+                showRequestError(xhr);
+                $version.prop("disabled", false).text("Create New Version");
+            });
+    });
+
+    $("#cancel").on("click", function() {
+        if (dirty && !confirm("Discard unsaved changes to this template?")) return;
+        dirty = false;
+        window.location = LIST_URL;
+    });
+
+    window.addEventListener("beforeunload", function(event) {
+        if (dirty) event.preventDefault();
+    });
+
+    if (templateId) {
+        setBusy(true);
+        showMessage("Loading template…", "info");
+        $.getJSON(`${API}/${templateId}`)
+            .done(function(template) {
+                loadTemplate(template);
+                setBusy(false);
+                $("#message").empty();
+            })
+            .fail(function(xhr) {
+                showRequestError(xhr);
+                // Keep editing disabled: an empty form must not overwrite a template that failed to load.
+            });
+    } else {
+        $("#mediumThreshold").val(defaultThresholds.medium);
+        $("#highThreshold").val(defaultThresholds.high);
+        render();
+    }
+});
+</script>
+{% endblock %}

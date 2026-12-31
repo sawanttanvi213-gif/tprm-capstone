@@ -1,0 +1,58 @@
+/* Global app styles (loaded on every page via base.html) */
+
+body {
+    background-color: #f4f6f9;
+}
+
+.navbar-brand {
+    font-weight: bold;
+}
+
+/* Dashboard stat cards */
+.stat-card {
+    border: none;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 600;
+}
+
+/* Questionnaire builder */
+.builder-container {
+    max-width: 960px;
+}
+
+.section-title {
+    border-bottom: 1px solid #ddd;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+.question-card {
+    border-left: 3px solid #0d6efd;
+}
+
+/* Keep section boundaries distinct from editable question cards. */
+.builder-container .builder-section {
+    border-top: 3px solid #6c757d;
+}
+
+.builder-container .question-card {
+    background-color: #f8f9fa;
+}
+
+.builder-container .input-group .invalid-feedback {
+    flex-basis: 100%;
+}
+
+/* Risk value next to each answer option */
+.builder-container .option-score {
+    flex: 0 0 6.5rem;
+}

@@ -1,0 +1,42 @@
+test_admin_sees_everything_read_only (test_dashboard.DashboardTests.test_admin_sees_everything_read_only) ... ok
+test_dashboard_requires_login (test_dashboard.DashboardTests.test_dashboard_requires_login) ... ok
+test_database_text_is_escaped (test_dashboard.DashboardTests.test_database_text_is_escaped) ... ok
+test_empty_database_is_distinct_from_unavailable_database (test_dashboard.DashboardTests.test_empty_database_is_distinct_from_unavailable_database) ... ok
+test_every_status_and_legacy_normalization (test_dashboard.DashboardTests.test_every_status_and_legacy_normalization) ... ok
+test_filter_matches_normalized_status_and_counts_remain_global (test_dashboard.DashboardTests.test_filter_matches_normalized_status_and_counts_remain_global) ... ok
+test_invalid_or_unauthorized_scores_are_rejected (test_dashboard.DashboardTests.test_invalid_or_unauthorized_scores_are_rejected) ... ok
+test_latest_assessment_and_score_do_not_duplicate_assignment (test_dashboard.DashboardTests.test_latest_assessment_and_score_do_not_duplicate_assignment) ... ok
+test_latest_unscored_assessment_does_not_reuse_old_score (test_dashboard.DashboardTests.test_latest_unscored_assessment_does_not_reuse_old_score) ... ok
+test_links_dates_and_overdue_follow_existing_workflow (test_dashboard.DashboardTests.test_links_dates_and_overdue_follow_existing_workflow) ... ok
+test_manager_can_view_but_cannot_edit_responses (test_dashboard.DashboardTests.test_manager_can_view_but_cannot_edit_responses) ... ok
+test_manager_sees_everything_and_can_assign (test_dashboard.DashboardTests.test_manager_sees_everything_and_can_assign) ... ok
+test_missing_results_do_not_infer_score_from_assessed_status (test_dashboard.DashboardTests.test_missing_results_do_not_infer_score_from_assessed_status) ... ok
+test_placeholder_tier_thresholds (test_dashboard.DashboardTests.test_placeholder_tier_thresholds) ... ok
+test_reassessment_panel_uses_only_saved_open_schedules (test_dashboard.DashboardTests.test_reassessment_panel_uses_only_saved_open_schedules) ... ok
+test_reviewer_saves_and_updates_risk_score (test_dashboard.DashboardTests.test_reviewer_saves_and_updates_risk_score) ... ok
+test_reviewer_sees_only_submitted_questionnaires (test_dashboard.DashboardTests.test_reviewer_sees_only_submitted_questionnaires) ... ok
+test_saved_end_to_end_workflow_appears_after_dashboard_reload (test_dashboard.DashboardTests.test_saved_end_to_end_workflow_appears_after_dashboard_reload) ... /Users/rishikamethi/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+  cursor = conn.execute(sql.replace("%s", "?"), params or ())
+ok
+test_submitter_cannot_access_another_assignment (test_dashboard.DashboardTests.test_submitter_cannot_access_another_assignment) ... ok
+test_submitter_sees_only_own_questionnaires (test_dashboard.DashboardTests.test_submitter_sees_only_own_questionnaires) ... ok
+test_unknown_saved_status_is_visible_and_filterable (test_dashboard.DashboardTests.test_unknown_saved_status_is_visible_and_filterable) ... ok
+test_add_months_clamps_to_month_end (test_reassessment.ReassessmentTests.test_add_months_clamps_to_month_end) ... ok
+test_alert_levels (test_reassessment.ReassessmentTests.test_alert_levels) ... ok
+test_alerts_on_page_dashboard_and_navbar (test_reassessment.ReassessmentTests.test_alerts_on_page_dashboard_and_navbar) ... /Users/rishikamethi/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+  cursor = conn.execute(sql.replace("%s", "?"), params or ())
+ok
+test_completing_schedules_by_tier (test_reassessment.ReassessmentTests.test_completing_schedules_by_tier) ... ok
+test_escapes_third_party_name (test_reassessment.ReassessmentTests.test_escapes_third_party_name) ... ok
+test_interval_follows_risk_tier (test_reassessment.ReassessmentTests.test_interval_follows_risk_tier) ... ok
+test_new_assessment_closes_the_open_reminder (test_reassessment.ReassessmentTests.test_new_assessment_closes_the_open_reminder) ... ok
+test_no_banner_when_nothing_due (test_reassessment.ReassessmentTests.test_no_banner_when_nothing_due) ... ok
+test_no_risk_tier_means_no_schedule (test_reassessment.ReassessmentTests.test_no_risk_tier_means_no_schedule) ... ok
+test_only_completed_triggers_scheduling (test_reassessment.ReassessmentTests.test_only_completed_triggers_scheduling) ... ok
+test_reschedule_and_cancel (test_reassessment.ReassessmentTests.test_reschedule_and_cancel) ... ok
+test_role_access (test_reassessment.ReassessmentTests.test_role_access) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 2.973s
+
+OK

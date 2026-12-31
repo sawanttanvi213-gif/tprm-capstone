@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Assignments | TPRM System{% endblock %}
+
+{% block content %}
+<h2 class="mb-1">Questionnaire Assignments</h2>
+<p class="text-muted mb-4">Create a questionnaire from a template and assign it to a Risk Submitter for a third party.</p>
+
+<div class="card mb-4">
+    <div class="card-header">Assign Questionnaire</div>
+    <div class="card-body">
+        <form id="assignmentForm" class="row g-3">
+            <div class="col-md-6">
+                <label for="template_id" class="form-label">
+                    Questionnaire Template <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" id="template_id" required aria-describedby="templateHelp"></select>
+                <div id="templateHelp" class="form-text">Only templates with risk scoring set up can be assigned.</div>
+            </div>
+            <div class="col-md-6">
+                <label for="third_party_id" class="form-label">
+                    Third Party <span class="text-danger">*</span>
+                </label>
+                <select class="form-select" id="third_party_id" required></select>
+            </div>
+            <div class="col-md-6">
+                <label for="assigned_to" class="form-label">Risk Submitter</label>
+                <select class="form-select" id="assigned_to"></select>
+                <div class="form-text">The internal user who will complete the questionnaire about this third party.</div>
+            </div>
+            <div class="col-md-6">
+                <label for="due_date" class="form-label">Due Date</label>
+                <input type="date" class="form-control" id="due_date">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Assign Questionnaire</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="alertBox"></div>
+
+<table class="table table-bordered bg-white">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Third Party</th>
+            <th>Questionnaire</th>
+            <th>Risk Submitter</th>
+            <th>Assigned</th>
+            <th>Due</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="assignmentTable"></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const API = "{{ url_for('assignments.get_assignments') }}";
+    const OPTIONS_API = "{{ url_for('assignments.get_options') }}";
+
+    // Due date cannot be in the past
+    $("#due_date").attr("min", new Date().toISOString().split("T")[0]);
+
+    function fillSelect(selector, rows, valueKey, labelFn, placeholder, emptyText) {
+        let html = `<option value="">${placeholder}</option>`;
+        rows.forEach(function(r) {
+            html += `<option value="${r[valueKey]}">${escapeHtml(labelFn(r))}</option>`;
+        });
+        if (rows.length === 0) {
+            html = `<option value="">${emptyText}</option>`;
+        }
+        $(selector).html(html);
+    }
+
+    function loadOptions() {
+        $.getJSON(OPTIONS_API)
+            .done(function(data) {
+                fillSelect("#template_id", data.templates, "template_id",
+                    t => `${t.template_name} (v${t.version})`,
+                    "Select template", "No templates with risk scoring set up yet");
+                fillSelect("#third_party_id", data.third_parties, "third_party_id",
+                    tp => tp.name,
+                    "Select third party", "No third parties yet - add one first");
+                fillSelect("#assigned_to", data.submitters, "user_id",
+                    u => `${u.name} (${u.email})`,
+                    "Not assigned yet", "No submitters yet");
+
+                // "Start Reassessment" links here with ?third_party_id=N (Issue #58)
+                const preselect = new URLSearchParams(window.location.search).get("third_party_id");
+                if (preselect && $(`#third_party_id option[value="${CSS.escape(preselect)}"]`).length) {
+                    $("#third_party_id").val(preselect);
+                    $("#alertBox").html('<div class="alert alert-info">Reassessment: third party selected. Choose a template and submitter, then assign.</div>');
+                }
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    }
+
+    function statusBadge(status) {
+        const colors = {
+            "Assigned": "bg-secondary",
+            "In Progress": "bg-warning text-dark",
+            "Submitted": "bg-primary",
+            "Under Review": "bg-info text-dark",
+            "Assessed": "bg-dark",
+            "Completed": "bg-success"
+        };
+        return `<span class="badge ${colors[status] || "bg-light text-dark"}">${escapeHtml(status)}</span>`;
+    }
+
+    function loadAssignments() {
+        $.getJSON(API)
+            .done(function(rows) {
+                let html = "";
+                rows.forEach(function(a) {
+                    const canCancel = a.status === "Assigned" || a.status === "Draft";
+                    html += `<tr>
+                        <td>${a.instance_id}</td>
+                        <td>${escapeHtml(a.third_party_name)}</td>
+                        <td>${escapeHtml(a.template_name)} (v${a.version})</td>
+                        <td>${escapeHtml(a.assigned_to_name || "—")}</td>
+                        <td>${escapeHtml(a.assigned_date || "")}</td>
+                        <td>${escapeHtml(a.due_date || "—")}</td>
+                        <td>${statusBadge(a.status)}</td>
+                        <td>${canCancel
+                            ? `<button class="btn btn-outline-danger btn-sm" onclick="cancelAssignment(${a.instance_id})">Cancel</button>`
+                            : ""}</td>
+                    </tr>`;
+                });
+                $("#assignmentTable").html(html || emptyRow(8, "No questionnaires assigned yet."));
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    }
+
+    window.cancelAssignment = function(id) {
+        if (!confirm("Cancel this assignment?")) return;
+        $.ajax({ url: `${API}/${id}`, type: "DELETE" })
+            .done(function() { $("#alertBox").html(""); loadAssignments(); })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    };
+
+    $("#assignmentForm").submit(function(event) {
+        event.preventDefault();
+        postJSON(API, {
+            template_id: $("#template_id").val(),
+            third_party_id: $("#third_party_id").val(),
+            assigned_to: $("#assigned_to").val(),
+            due_date: $("#due_date").val()
+        })
+            .done(function() {
+                $("#assignmentForm")[0].reset();
+                $("#alertBox").html('<div class="alert alert-success">Questionnaire assigned.</div>');
+                loadAssignments();
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    });
+
+    loadOptions();
+    loadAssignments();
+});
+</script>
+{% endblock %}

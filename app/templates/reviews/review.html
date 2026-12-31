@@ -1,0 +1,960 @@
+{% extends "base.html" %}
+
+{% block title %}
+Reviewer Comments | TPRM System
+{% endblock %}
+
+{% block content %}
+
+<div class="container py-4">
+
+    <div class="mb-4">
+        <h2>Questionnaire Review</h2>
+
+        <h5 class="mt-3">
+            {{ instance.template_name }}
+        </h5>
+
+        <p class="mb-1">
+            <strong>Third Party:</strong>
+            {{ instance.third_party_name }}
+        </p>
+
+        <p class="mb-1">
+            <strong>Reviewer:</strong>
+            {{ reviewer.name if reviewer else "Not started" }}
+        </p>
+
+        <p class="mb-1">
+            <strong>Status:</strong>
+
+            {% if instance.status == "Returned" %}
+            <span class="badge bg-danger">
+                {{ instance.status }}
+            </span>
+
+            {% elif instance.status == "Approved" %}
+            <span class="badge bg-success">
+                {{ instance.status }}
+            </span>
+
+            {% elif instance.status == "Assessed" %}
+            <span class="badge bg-info text-dark">
+                {{ instance.status }}
+            </span>
+
+            {% elif instance.status == "Completed" %}
+            <span class="badge bg-success">
+                {{ instance.status }}
+            </span>
+
+            {% else %}
+            <span class="badge bg-primary">
+                {{ instance.status }}
+            </span>
+            {% endif %}
+        </p>
+
+        {% if instance.submission_date %}
+        <p class="mb-1">
+            <strong>Submitted:</strong>
+            {{ instance.submission_date }}
+        </p>
+        {% endif %}
+    </div>
+
+
+    {% if saved %}
+    <div class="alert alert-success">
+        Reviewer comments saved successfully.
+    </div>
+    {% endif %}
+
+
+    {# ========================================================= #}
+    {# QUESTION RESPONSES AND REVIEWER COMMENTS                  #}
+    {# ========================================================= #}
+
+    <form method="POST">
+
+        {% for section in sections %}
+
+        <div class="card mb-4">
+
+            <div class="card-header">
+                <strong>{{ section.section_name }}</strong>
+            </div>
+
+            <div class="card-body">
+
+                {% if section.description %}
+                <p class="text-muted">
+                    {{ section.description }}
+                </p>
+                {% endif %}
+
+
+                {% for question in section.questions %}
+
+                {% set saved_comment = comments.get(question.question_id) %}
+
+                <div class="border-bottom pb-4 mb-4">
+
+                    <h6>
+                        {{ loop.index }}.
+                        {{ question.question_text }}
+                    </h6>
+
+
+                    <div class="mt-3">
+
+                        <label class="form-label fw-semibold">
+                            Submitter Answer
+                        </label>
+
+                        <div class="p-3 bg-light border rounded">
+
+                            {% if question.selected_option_text %}
+
+                                {{ question.selected_option_text }}
+
+                            {% elif question.response_value %}
+
+                                {{ question.response_value }}
+
+                            {% else %}
+
+                                <span class="text-muted">
+                                    No response provided.
+                                </span>
+
+                            {% endif %}
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="mt-3">
+
+                        <label
+                            class="form-label fw-semibold"
+                            for="comment_{{ question.question_id }}"
+                        >
+                            Reviewer Comment
+                        </label>
+
+                        <textarea
+                            class="form-control"
+                            id="comment_{{ question.question_id }}"
+                            name="comment_{{ question.question_id }}"
+                            rows="3"
+                            placeholder="Add feedback, clarification, issue, or follow-up action..."
+                            {% if read_only %}disabled{% endif %}
+                        >{% if saved_comment %}{{ saved_comment.comment_text }}{% endif %}</textarea>
+
+                    </div>
+
+                </div>
+
+                {% else %}
+
+                <p class="text-muted">
+                    No questions found in this section.
+                </p>
+
+                {% endfor %}
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+
+        {% if not read_only %}
+        <div class="d-flex justify-content-end mb-4">
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+            >
+                Save Reviewer Comments
+            </button>
+
+        </div>
+        {% endif %}
+
+    </form>
+
+
+    {# ========================================================= #}
+    {# ISSUE #55 - APPROVAL AND REVIEW WORKFLOW                  #}
+    {# ========================================================= #}
+
+    <div class="card mb-4" id="review-decision">
+
+        <div class="card-header d-flex justify-content-between align-items-center">
+
+            <strong>Review Decision</strong>
+
+            {% if instance.status == "Returned" %}
+
+            <span class="badge bg-danger">
+                Returned
+            </span>
+
+            {% elif instance.status == "Approved" %}
+
+            <span class="badge bg-success">
+                Approved
+            </span>
+
+            {% elif instance.status == "Under Review" %}
+
+            <span class="badge bg-primary">
+                Awaiting Decision
+            </span>
+
+            {% endif %}
+
+        </div>
+
+
+        <div class="card-body">
+
+            {% if send_back_feedback %}
+
+            <div class="alert alert-warning">
+
+                <strong>
+                    Latest Send-Back Feedback
+                </strong>
+
+                <p class="mb-1 mt-2">
+                    {{ send_back_feedback.comment_text }}
+                </p>
+
+                <small class="text-muted">
+
+                    {% if send_back_feedback.reviewer_name %}
+                        By {{ send_back_feedback.reviewer_name }}
+                    {% endif %}
+
+                    {% if send_back_feedback.created_date %}
+                        on {{ send_back_feedback.created_date }}
+                    {% endif %}
+
+                </small>
+
+            </div>
+
+            {% endif %}
+
+
+            {% if can_decide %}
+
+            <p class="text-muted">
+                Review the submitted questionnaire and choose whether to
+                approve it or return it to the submitter for corrections.
+            </p>
+
+
+            <form
+                method="POST"
+                action="{{ url_for('reviews.review_decision', instance_id=instance.instance_id) }}"
+            >
+
+                <div class="mb-3">
+
+                    <label
+                        for="decision_reason"
+                        class="form-label fw-semibold"
+                    >
+                        Send-Back Reason
+                    </label>
+
+                    <textarea
+                        class="form-control"
+                        id="decision_reason"
+                        name="decision_reason"
+                        rows="3"
+                        placeholder="Explain what the submitter needs to correct before resubmitting..."
+                    ></textarea>
+
+                    <div class="form-text">
+                        A reason is required when sending the questionnaire
+                        back for corrections.
+                    </div>
+
+                </div>
+
+
+                <div class="d-flex justify-content-end gap-2">
+
+                    <button
+                        type="submit"
+                        name="decision"
+                        value="send_back"
+                        class="btn btn-outline-danger"
+                    >
+                        Send Back for Corrections
+                    </button>
+
+
+                    <button
+                        type="submit"
+                        name="decision"
+                        value="approve"
+                        class="btn btn-success"
+                    >
+                        Approve Questionnaire
+                    </button>
+
+                </div>
+
+            </form>
+
+
+            {% elif instance.status == "Returned" %}
+
+            <div class="alert alert-warning mb-0">
+                <strong>Waiting for corrections.</strong>
+                This questionnaire has been returned to the submitter.
+                The submitter can update the responses and resubmit the
+                questionnaire for another review.
+            </div>
+
+
+            {% elif instance.status == "Approved" %}
+
+            <div class="alert alert-success mb-0">
+                <strong>Submission approved.</strong>
+                The questionnaire can now proceed to risk assessment.
+            </div>
+
+
+            {% elif instance.status == "Assessed" %}
+
+            <div class="alert alert-success mb-0">
+                <strong>Review completed.</strong>
+                The questionnaire was approved and has been assessed.
+            </div>
+
+
+            {% elif instance.status == "Completed" %}
+
+            <div class="alert alert-success mb-0">
+                <strong>Workflow completed.</strong>
+                This questionnaire has completed review and assessment.
+            </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    {# ========================================================= #}
+    {# WEIGHTED RISK SCORING - ISSUE #7 (see app/risk.py)        #}
+    {# ========================================================= #}
+
+    <div class="card mb-4" id="risk-assessment">
+
+        <div class="card-header">
+            <strong>Risk Assessment</strong>
+        </div>
+
+
+        <div class="card-body">
+
+            {% if not scoring.ready %}
+
+            <div class="alert alert-warning">
+                <strong>Risk scoring isn't set up for this questionnaire's template,</strong>
+                so it can't be scored. A Risk Manager can create a new version of the
+                template with weights in the Questionnaire Builder.
+                <div class="small mt-1">{{ scoring.errors[0] }}</div>
+            </div>
+
+            {% else %}
+
+            {% set medium = scoring.medium_threshold %}
+            {% set high = scoring.high_threshold %}
+
+            <p class="small text-muted">
+                Score from 0 (no risk) to 100 (highest risk), weighted by the template.
+                Choice answers score from the risk value set for each option.
+                {% if can_score %}Enter a score from 0 to 100 for each text answer.{% endif %}
+                A weighted question left unanswered counts as 100.
+                Tiers: Low below {{ '%g' % medium }},
+                Medium {{ '%g' % medium }} to below {{ '%g' % high }},
+                High {{ '%g' % high }} and up.
+            </p>
+
+
+            {% if result and result.score is not none %}
+
+            <div class="alert alert-light border">
+
+                <strong>Current result:</strong>
+
+                Score {{ result.score|float|round(2) }}
+                &middot;
+                {{ result.risk_tier }} risk
+
+                {% if result.reviewer_name %}
+                <span class="text-muted">
+                    (by {{ result.reviewer_name }})
+                </span>
+                {% endif %}
+
+                {% if result.overall_notes %}
+                <div class="small mt-1">
+                    {{ result.overall_notes }}
+                </div>
+                {% endif %}
+
+            </div>
+
+            {% endif %}
+
+
+            {% if can_score %}
+            <form
+                method="POST"
+                action="{{ url_for('reviews.save_assessment', instance_id=instance.instance_id) }}"
+                id="scoreForm"
+            >
+            {% endif %}
+
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="scoreTable">
+                        <thead>
+                            <tr>
+                                <th>Question</th>
+                                <th>Answer</th>
+                                <th class="text-end">Weight</th>
+                                <th class="text-end">Risk (0&ndash;100)</th>
+                                <th class="text-end">Points</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in scoring.rows %}
+                            <tr data-weight="{{ row.weight }}">
+                                <td>
+                                    <div class="small text-muted">{{ row.section_name }}</div>
+                                    {{ row.question_text }}
+                                </td>
+                                <td class="small">
+                                    {% if row.source == "unanswered" %}
+                                    <span class="text-danger">No answer (counted as highest risk)</span>
+                                    {% else %}
+                                    {{ row.answer|truncate(120) }}
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">{{ '%g' % row.weight }}%</td>
+                                <td class="text-end">
+                                    {% if row.source == "reviewer" and can_score %}
+                                    <label class="visually-hidden" for="score_{{ row.question_id }}">
+                                        Risk score for: {{ row.question_text }}
+                                    </label>
+                                    <input
+                                        type="number"
+                                        class="form-control form-control-sm text-end ms-auto row-score"
+                                        style="max-width: 6rem"
+                                        id="score_{{ row.question_id }}"
+                                        name="score_{{ row.question_id }}"
+                                        min="0" max="100" step="any" required
+                                        value="{{ '%g' % row.score if row.score is not none else '' }}"
+                                    >
+                                    {% elif row.score is not none %}
+                                    <span class="row-score" data-score="{{ row.score }}">{{ '%g' % row.score }}</span>
+                                    {% if row.source == "reviewer" %}<div class="small text-muted">reviewer</div>{% endif %}
+                                    {% else %}
+                                    <span class="text-muted">Not scored</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end row-points">
+                                    {% if row.score is not none %}{{ '%g' % (row.weight * row.score / 100)|round(2) }}{% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="4" class="text-end">Total score</th>
+                                <th class="text-end" id="scoreTotal"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+            {% if can_score %}
+
+                <div class="mb-3">
+
+                    <label
+                        for="overall_notes"
+                        class="form-label fw-semibold"
+                    >
+                        Assessment notes
+                    </label>
+
+                    <textarea
+                        class="form-control"
+                        id="overall_notes"
+                        name="overall_notes"
+                        rows="2"
+                        placeholder="Summary of the assessment and items needing follow-up..."
+                    >{{ result.overall_notes if result and result.overall_notes else '' }}</textarea>
+
+                </div>
+
+
+                <div class="d-flex justify-content-end">
+
+                    <button
+                        type="submit"
+                        class="btn btn-success"
+                    >
+                        {{ 'Update Risk Score' if instance.status == 'Assessed' else 'Save Risk Score and Mark Assessed' }}
+                    </button>
+
+                </div>
+
+            </form>
+
+
+            {% elif instance.status == "Under Review" %}
+
+            <div class="alert alert-info mb-0">
+                Approve the questionnaire before completing the risk assessment.
+            </div>
+
+
+            {% elif instance.status == "Returned" %}
+
+            <div class="alert alert-warning mb-0">
+                Risk assessment is unavailable while the questionnaire is
+                waiting for corrections and resubmission.
+            </div>
+
+
+            {% elif not result or result.score is none %}
+
+            <p class="text-muted mb-0">
+                No risk score recorded yet.
+            </p>
+
+            {% endif %}
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    {% if scoring.ready %}
+    <script>
+    // Live total as the reviewer scores text answers
+    (function() {
+        const table = document.getElementById("scoreTable");
+        const medium = {{ scoring.medium_threshold }};
+        const high = {{ scoring.high_threshold }};
+        function refresh() {
+            let total = 0;
+            let complete = true;
+            table.querySelectorAll("tbody tr").forEach(function(row) {
+                const weight = Number(row.dataset.weight);
+                const cell = row.querySelector(".row-score");
+                const raw = cell ? (cell.tagName === "INPUT" ? cell.value : cell.dataset.score) : "";
+                const score = raw === "" ? NaN : Number(raw);
+                const points = row.querySelector(".row-points");
+                if (isNaN(score) || score < 0 || score > 100) {
+                    complete = false;
+                    points.textContent = "";
+                } else {
+                    const value = Math.round(weight * score) / 100;
+                    total += value;
+                    points.textContent = String(value);
+                }
+            });
+            total = Math.round(total * 100) / 100;
+            const tier = total >= high ? "High" : total >= medium ? "Medium" : "Low";
+            document.getElementById("scoreTotal").textContent =
+                complete ? `${total} (${tier})` : "Score every text answer";
+        }
+        table.addEventListener("input", refresh);
+        refresh();
+    })();
+    </script>
+    {% endif %}
+
+
+    {# ========================================================= #}
+    {# ISSUE #57 - MITIGATION ACTION TRACKING                    #}
+    {# ========================================================= #}
+
+    <div class="card mb-4" id="mitigation-actions">
+
+        <div class="card-header d-flex justify-content-between align-items-center">
+
+            <strong>Mitigation Actions</strong>
+
+            {% if result and result.assessment_id %}
+
+            <span class="badge bg-secondary">
+                Assessment #{{ result.assessment_id }}
+            </span>
+
+            {% endif %}
+
+        </div>
+
+
+        <div class="card-body">
+
+            {% if not result or not result.assessment_id %}
+
+            <div class="alert alert-info mb-0">
+                Complete the risk assessment before creating mitigation actions.
+            </div>
+
+
+            {% else %}
+
+            <p class="text-muted">
+                Track actions required to address risks identified during the
+                assessment. Actions can move from
+                <strong>Not Started</strong> to
+                <strong>In Progress</strong> and
+                <strong>Completed</strong>.
+            </p>
+
+
+            {% if mitigation_actions %}
+
+            <h6 class="mt-4 mb-3">
+                Existing Actions
+            </h6>
+
+
+            {% for action in mitigation_actions %}
+
+            <div class="border rounded p-3 mb-3">
+
+                <form
+                    method="POST"
+                    action="{{ url_for('mitigations.update_mitigation', mitigation_id=action.mitigation_id) }}"
+                >
+
+                    <div class="row g-3">
+
+                        <div class="col-md-12">
+
+                            <label
+                                class="form-label fw-semibold"
+                                for="action_description_{{ action.mitigation_id }}"
+                            >
+                                Action Description
+                            </label>
+
+                            <textarea
+                                class="form-control"
+                                id="action_description_{{ action.mitigation_id }}"
+                                name="action_description"
+                                rows="2"
+                                required
+                                {% if read_only %}disabled{% endif %}
+                            >{{ action.action_description }}</textarea>
+
+                        </div>
+
+
+                        <div class="col-md-4">
+
+                            <label
+                                class="form-label fw-semibold"
+                                for="owner_{{ action.mitigation_id }}"
+                            >
+                                Owner
+                            </label>
+
+                            <input
+                                type="text"
+                                class="form-control"
+                                id="owner_{{ action.mitigation_id }}"
+                                name="owner"
+                                value="{{ action.owner or '' }}"
+                                {% if read_only %}disabled{% endif %}
+                            >
+
+                        </div>
+
+
+                        <div class="col-md-4">
+
+                            <label
+                                class="form-label fw-semibold"
+                                for="due_date_{{ action.mitigation_id }}"
+                            >
+                                Target Date
+                            </label>
+
+                            <input
+                                type="date"
+                                class="form-control"
+                                id="due_date_{{ action.mitigation_id }}"
+                                name="due_date"
+                                value="{{ action.due_date.strftime('%Y-%m-%d') if action.due_date else '' }}"
+                                {% if read_only %}disabled{% endif %}
+                            >
+
+                        </div>
+
+
+                        <div class="col-md-4">
+
+                            <label
+                                class="form-label fw-semibold"
+                                for="status_{{ action.mitigation_id }}"
+                            >
+                                Status
+                            </label>
+
+                            <select
+                                class="form-select"
+                                id="status_{{ action.mitigation_id }}"
+                                name="status"
+                                {% if read_only %}disabled{% endif %}
+                            >
+
+                                <option
+                                    value="Not Started"
+                                    {% if action.status == "Not Started" %}selected{% endif %}
+                                >
+                                    Not Started
+                                </option>
+
+                                <option
+                                    value="In Progress"
+                                    {% if action.status == "In Progress" %}selected{% endif %}
+                                >
+                                    In Progress
+                                </option>
+
+                                <option
+                                    value="Completed"
+                                    {% if action.status == "Completed" %}selected{% endif %}
+                                >
+                                    Completed
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="d-flex justify-content-between align-items-center mt-3">
+
+                        <div>
+
+                            {% if action.status == "Completed" %}
+
+                            <span class="badge bg-success">
+                                Completed
+                            </span>
+
+                            {% elif action.status == "In Progress" %}
+
+                            <span class="badge bg-warning text-dark">
+                                In Progress
+                            </span>
+
+                            {% else %}
+
+                            <span class="badge bg-secondary">
+                                Not Started
+                            </span>
+
+                            {% endif %}
+
+
+                            {% if action.completion_date %}
+
+                            <span class="small text-muted ms-2">
+                                Completed on {{ action.completion_date }}
+                            </span>
+
+                            {% endif %}
+
+                        </div>
+
+
+                        {% if not read_only %}
+
+                        <button
+                            type="submit"
+                            class="btn btn-outline-primary"
+                        >
+                            Update Action
+                        </button>
+
+                        {% endif %}
+
+                    </div>
+
+                </form>
+
+            </div>
+
+            {% endfor %}
+
+
+            {% else %}
+
+            <div class="alert alert-light border">
+                No mitigation actions have been created for this assessment yet.
+            </div>
+
+            {% endif %}
+
+
+            {% if not read_only %}
+
+            <hr class="my-4">
+
+
+            <h6 class="mb-3">
+                Add Mitigation Action
+            </h6>
+
+
+            <form
+                method="POST"
+                action="{{ url_for('mitigations.create_mitigation', assessment_id=result.assessment_id) }}"
+                class="row g-3"
+            >
+
+                <div class="col-12">
+
+                    <label
+                        class="form-label fw-semibold"
+                        for="new_action_description"
+                    >
+                        Action Description
+                    </label>
+
+                    <textarea
+                        class="form-control"
+                        id="new_action_description"
+                        name="action_description"
+                        rows="3"
+                        placeholder="Describe the action required to address the identified risk..."
+                        required
+                    ></textarea>
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <label
+                        class="form-label fw-semibold"
+                        for="new_owner"
+                    >
+                        Assigned Owner
+                    </label>
+
+                    <input
+                        type="text"
+                        class="form-control"
+                        id="new_owner"
+                        name="owner"
+                        placeholder="Enter action owner"
+                    >
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <label
+                        class="form-label fw-semibold"
+                        for="new_due_date"
+                    >
+                        Target Date
+                    </label>
+
+                    <input
+                        type="date"
+                        class="form-control"
+                        id="new_due_date"
+                        name="due_date"
+                    >
+
+                </div>
+
+
+                <div class="col-md-4">
+
+                    <label
+                        class="form-label fw-semibold"
+                        for="new_status"
+                    >
+                        Status
+                    </label>
+
+                    <select
+                        class="form-select"
+                        id="new_status"
+                        name="status"
+                    >
+
+                        <option value="Not Started" selected>
+                            Not Started
+                        </option>
+
+                        <option value="In Progress">
+                            In Progress
+                        </option>
+
+                        <option value="Completed">
+                            Completed
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="col-12 d-flex justify-content-end">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        Add Mitigation Action
+                    </button>
+
+                </div>
+
+            </form>
+
+            {% endif %}
+
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Reassessments | TPRM System{% endblock %}
+
+{% set badge = {"Overdue": "bg-danger", "Due soon": "bg-warning text-dark", "Scheduled": "bg-secondary"} %}
+{% set can_edit = current_user.has_role(auth.RISK_MANAGER) %}
+
+{% block content %}
+<h2 class="mb-1">Reassessments</h2>
+<p class="text-muted mb-4">
+    Third parties are scheduled for reassessment automatically when a questionnaire is marked Completed.
+    Reminders start {{ due_soon_days }} days before the due date.
+</p>
+
+<!-- Alert summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card stat-card h-100 {% if counts['Overdue'] %}border-danger{% endif %}">
+            <div class="card-body">
+                <div class="stat-label">Overdue</div>
+                <div class="stat-value {% if counts['Overdue'] %}text-danger{% endif %}">{{ counts['Overdue'] }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <div class="stat-label">Due in the next {{ due_soon_days }} days</div>
+                <div class="stat-value {% if counts['Due soon'] %}text-warning{% endif %}">{{ counts['Due soon'] }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <div class="stat-label">All scheduled</div>
+                <div class="stat-value">{{ rows|length }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if rows %}
+<div class="table-responsive">
+<table class="table table-bordered bg-white align-middle">
+    <thead class="table-light">
+        <tr>
+            <th>Third Party</th>
+            <th>Last Risk Tier</th>
+            <th>Due Date</th>
+            <th>Alert</th>
+            {% if can_edit %}<th>Actions</th>{% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr class="{% if row.level == 'Overdue' %}table-danger{% elif row.level == 'Due soon' %}table-warning{% endif %}">
+            <td><strong>{{ row.third_party_name }}</strong></td>
+            <td>{{ row.risk_tier or "—" }}</td>
+            <td>{{ row.scheduled_date.strftime("%b %d, %Y") }}</td>
+            <td>
+                <span class="badge {{ badge[row.level] }}">{{ row.level }}</span>
+                <div class="small text-muted">{{ row.message }}</div>
+            </td>
+            {% if can_edit %}
+            <td>
+                <a class="btn btn-primary btn-sm mb-1"
+                   href="{{ url_for('assignments.list_assignments', third_party_id=row.third_party_id) }}">Start Reassessment</a>
+                <form method="post" class="d-flex gap-1 mb-1"
+                      action="{{ url_for('reassessments.reschedule', reassessment_id=row.reassessment_id) }}">
+                    <input type="date" name="scheduled_date" class="form-control form-control-sm"
+                           value="{{ row.scheduled_date.isoformat() }}" required aria-label="New due date">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Reschedule</button>
+                </form>
+                <form method="post" onsubmit="return confirm('Cancel this reassessment?');"
+                      action="{{ url_for('reassessments.cancel', reassessment_id=row.reassessment_id) }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                </form>
+            </td>
+            {% endif %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+</div>
+{% else %}
+<div class="alert alert-light border">
+    No reassessments scheduled yet. One is created when a scored questionnaire is marked Completed.
+</div>
+{% endif %}
+
+<p class="small text-muted mt-3">
+    <strong>Placeholder frequency</strong> (to confirm with the client):
+    {% for tier, months in intervals.items() %}{{ tier }} risk every {{ months }} months{% if not loop.last %} · {% endif %}{% endfor %}.
+    “Start Reassessment” opens Assignments with the third party selected; completing that questionnaire closes this reminder and schedules the next one.
+</p>
+{% endblock %}

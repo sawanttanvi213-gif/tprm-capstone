@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TPRM Questionnaire Builder</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; }
+        .navbar-brand { font-weight: bold; }
+        .section-title { border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 20px; }
+        .question-card { border-left: 3px solid #0d6efd; }
+        .builder-container { max-width: 960px; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+        <a class="navbar-brand" href="#">TPRM System</a>
+        <div class="d-flex align-items-center">
+            <a class="nav-link text-white-50 me-4" href="#">Dashboard</a>
+            <a class="nav-link text-white me-4" href="#">Questionnaires</a>
+            <a class="nav-link text-white-50 me-4" href="#">Reviews</a>
+            <span class="navbar-text text-white">Admin User</span>
+        </div>
+    </div>
+</nav>
+
+<main class="container builder-container mt-5 mb-5">
+    <div class="mb-4">
+        <h2 class="mb-1">Questionnaire Builder</h2>
+        <p class="text-muted">Create a reusable assessment template and organize its questions.</p>
+    </div>
+    <div id="message" class="alert d-none" role="status" aria-live="polite"></div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="section-title"><h4 class="mb-0">Template Details</h4></div>
+            <div class="mb-3">
+                <label for="templateName" class="form-label fw-bold">Template Name <span class="text-danger">*</span></label>
+                <input id="templateName" class="form-control" placeholder="e.g., External Manufacturer Assessment" required>
+            </div>
+            <div>
+                <label for="templateDescription" class="form-label fw-bold">Template Description</label>
+                <textarea id="templateDescription" class="form-control" rows="3" placeholder="Describe when this questionnaire should be used"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="mb-0">Questionnaire Sections</h4>
+        <button id="addSection" type="button" class="btn btn-outline-primary">+ Add Section</button>
+    </div>
+    <div id="sections"></div>
+    <div class="d-flex justify-content-end gap-2 mt-4">
+        <button id="cancel" type="button" class="btn btn-outline-secondary">Cancel</button>
+        <button id="save" type="button" class="btn btn-primary">Save Template</button>
+    </div>
+    <p class="text-muted small mt-3">Wireframe preview: Save Template shows a confirmation in this page; it does not send data to a server.</p>
+</main>
+
+<script>
+// A small in-page model keeps this proof of concept usable without a backend.
+const sections = document.getElementById('sections');
+let nextId = 0;
+const id = () => ++nextId;
+const model = [
+    { id: id(), name: 'Quality & Compliance', questions: [
+        { id: id(), text: 'Does the third party meet GMP requirements?', type: 'single', required: true, options: ['Yes', 'No', 'Not Applicable'] },
+        { id: id(), text: 'Select all applicable certifications.', type: 'multiple', required: false, options: ['GMP', 'ISO 9001', 'Other'] },
+        { id: id(), text: 'Select the current regulatory compliance rating.', type: 'dropdown', required: true, options: ['Strong', 'Acceptable', 'Needs Review', 'High Concern'] },
+        { id: id(), text: 'Describe any identified compliance concerns.', type: 'text', required: false, options: [] },
+        { id: id(), text: 'Upload supporting documentation.', type: 'file', required: false, options: [] }
+    ] }
+];
+const types = { single: 'Single choice', multiple: 'Multiple choice', dropdown: 'Dropdown', text: 'Text response', file: 'File upload' };
+const usesOptions = type => ['single', 'multiple', 'dropdown'].includes(type);
+
+function showMessage(message, kind = 'success') {
+    const box = document.getElementById('message');
+    box.className = `alert alert-${kind}`;
+    box.textContent = message;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function button(label, action, title) {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'btn btn-sm btn-outline-secondary';
+    element.textContent = label;
+    element.title = title || label;
+    element.setAttribute('aria-label', title || label);
+    element.addEventListener('click', action);
+    return element;
+}
+function move(items, index, offset) {
+    const target = index + offset;
+    if (target < 0 || target >= items.length) return;
+    [items[index], items[target]] = [items[target], items[index]];
+    render();
+}
+function field(label, control) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'mb-3';
+    const heading = document.createElement('label');
+    heading.className = 'form-label fw-bold';
+    heading.textContent = label;
+    heading.htmlFor = control.id;
+    wrapper.append(heading, control);
+    return wrapper;
+}
+function input(value, onChange, name) {
+    const control = document.createElement('input');
+    control.type = 'text';
+    control.className = 'form-control';
+    control.id = name;
+    control.value = value;
+    control.addEventListener('input', () => onChange(control.value));
+    return control;
+}
+function render() {
+    sections.replaceChildren();
+    model.forEach((section, si) => {
+        const card = document.createElement('div');
+        card.className = 'card shadow-sm mb-4';
+        const body = document.createElement('div');
+        body.className = 'card-body p-4';
+        const header = document.createElement('div');
+        header.className = 'section-title d-flex flex-wrap justify-content-between gap-2 align-items-center';
+        const title = document.createElement('h4');
+        title.className = 'mb-0';
+        title.textContent = `Section ${si + 1}`;
+        const actions = document.createElement('div');
+        actions.className = 'd-flex flex-wrap gap-2';
+        actions.append(
+            button('↑', () => move(model, si, -1), 'Move section up'),
+            button('↓', () => move(model, si, 1), 'Move section down'),
+            button('Delete Section', () => { if (confirm('Delete this section and its questions?')) { model.splice(si, 1); render(); } }, 'Delete section')
+        );
+        header.append(title, actions);
+        body.append(header, field('Section Name', input(section.name, value => section.name = value, `section-${section.id}`)));
+
+        section.questions.forEach((question, qi) => {
+            const panel = document.createElement('div');
+            panel.className = 'card question-card mb-3';
+            const content = document.createElement('div');
+            content.className = 'card-body';
+            const top = document.createElement('div');
+            top.className = 'd-flex flex-wrap justify-content-between align-items-center gap-2 mb-3';
+            const number = document.createElement('strong');
+            number.textContent = `Question ${qi + 1}`;
+            const tools = document.createElement('div');
+            tools.className = 'd-flex flex-wrap gap-2';
+            tools.append(
+                button('↑', () => move(section.questions, qi, -1), 'Move question up'),
+                button('↓', () => move(section.questions, qi, 1), 'Move question down'),
+                button('Delete Question', () => { section.questions.splice(qi, 1); render(); }, 'Delete question')
+            );
+            top.append(number, tools);
+            content.append(top, field('Question Text', input(question.text, value => question.text = value, `question-${question.id}`)));
+
+            const row = document.createElement('div');
+            row.className = 'row g-3 mb-3';
+            const typeCol = document.createElement('div');
+            typeCol.className = 'col-md-7';
+            const select = document.createElement('select');
+            select.className = 'form-select';
+            select.id = `type-${question.id}`;
+            Object.entries(types).forEach(([value, label]) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = label;
+                option.selected = question.type === value;
+                select.append(option);
+            });
+            select.addEventListener('change', () => {
+                question.type = select.value;
+                if (usesOptions(question.type) && !question.options.length) question.options = ['Option 1'];
+                render();
+            });
+            typeCol.append(field('Question Type', select));
+            const requiredCol = document.createElement('div');
+            requiredCol.className = 'col-md-5 d-flex align-items-center';
+            const check = document.createElement('div');
+            check.className = 'form-check form-switch';
+            const toggle = document.createElement('input');
+            toggle.type = 'checkbox';
+            toggle.className = 'form-check-input';
+            toggle.id = `required-${question.id}`;
+            toggle.checked = question.required;
+            toggle.addEventListener('change', () => question.required = toggle.checked);
+            const toggleLabel = document.createElement('label');
+            toggleLabel.className = 'form-check-label';
+            toggleLabel.htmlFor = toggle.id;
+            toggleLabel.textContent = 'Required question';
+            check.append(toggle, toggleLabel);
+            requiredCol.append(check);
+            row.append(typeCol, requiredCol);
+            content.append(row);
+
+            if (usesOptions(question.type)) {
+                const label = document.createElement('div');
+                label.className = 'fw-bold mb-2';
+                label.textContent = 'Answer Options';
+                content.append(label);
+                question.options.forEach((value, oi) => {
+                    const optionRow = document.createElement('div');
+                    optionRow.className = 'input-group mb-2';
+                    const optionInput = input(value, text => question.options[oi] = text, `option-${question.id}-${oi}`);
+                    optionInput.setAttribute('aria-label', `Option ${oi + 1} for question ${qi + 1}`);
+                    optionRow.append(optionInput, button('Remove', () => { question.options.splice(oi, 1); render(); }, `Remove option ${oi + 1}`));
+                    content.append(optionRow);
+                });
+                const addOption = document.createElement('button');
+                addOption.type = 'button';
+                addOption.className = 'btn btn-sm btn-outline-primary';
+                addOption.textContent = '+ Add Option';
+                addOption.addEventListener('click', () => { question.options.push(''); render(); });
+                content.append(addOption);
+            } else {
+                const hint = document.createElement('p');
+                hint.className = 'text-muted small mb-0';
+                hint.textContent = question.type === 'file' ? 'Respondents will upload a file.' : 'Respondents will enter a written answer.';
+                content.append(hint);
+            }
+            panel.append(content);
+            body.append(panel);
+        });
+        const addQuestion = document.createElement('button');
+        addQuestion.type = 'button';
+        addQuestion.className = 'btn btn-outline-primary';
+        addQuestion.textContent = '+ Add Question';
+        addQuestion.addEventListener('click', () => {
+            section.questions.push({ id: id(), text: '', type: 'single', required: false, options: ['Option 1'] });
+            render();
+        });
+        body.append(addQuestion);
+        card.append(body);
+        sections.append(card);
+    });
+    if (!model.length) {
+        const empty = document.createElement('div');
+        empty.className = 'alert alert-light border';
+        empty.textContent = 'No sections yet. Select Add Section to begin.';
+        sections.append(empty);
+    }
+}
+document.getElementById('addSection').addEventListener('click', () => {
+    model.push({ id: id(), name: '', questions: [] });
+    render();
+});
+document.getElementById('save').addEventListener('click', () => {
+    const name = document.getElementById('templateName').value.trim();
+    if (!name || !model.length || model.some(section => !section.name.trim() || section.questions.some(question => !question.text.trim() || (usesOptions(question.type) && (!question.options.length || question.options.some(option => !option.trim())))))) {
+        showMessage('Enter a template name, name each section and question, and complete all choice options before saving.', 'warning');
+        return;
+    }
+    showMessage(`Template “${name}” is ready. This wireframe does not save to a server.`);
+});
+document.getElementById('cancel').addEventListener('click', () => {
+    if (confirm('Discard changes to this template?')) window.location.reload();
+});
+render();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

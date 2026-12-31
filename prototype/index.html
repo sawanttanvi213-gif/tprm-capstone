@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TPRM Proof of Concept</title>
+<meta name="claude:search" content="Interactive prototype of a third-party risk management (TPRM) system for a student practicum project. Switch between Admin, Risk Manager, Risk Submitter and Risk Reviewer to build questionnaires, assign, answer, review, send back, score risk, track mitigation and schedule reassessment. Green sidebar app with tables, forms, status badges and a guided 10-minute walkthrough. Vendor risk assessment demo with fictional sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><strong>TPRM</strong><span>Proof of concept</span></div>
+    <nav id="nav" aria-label="Main"></nav>
+  </aside>
+  <div id="col">
+    <header id="top"></header>
+    <main id="main" tabindex="-1"></main>
+    <div id="coach"></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<script src="js/model.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

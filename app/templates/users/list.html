@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Users | TPRM System{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Users</h2>
+
+<div class="card mb-4">
+    <div class="card-header">Add User</div>
+    <div class="card-body">
+        <form id="userForm" class="row g-3">
+            <div class="col-md-3">
+                <label for="name" class="form-label">Name</label>
+                <input type="text" class="form-control" id="name" required>
+            </div>
+            <div class="col-md-3">
+                <label for="email" class="form-label">Email</label>
+                <input type="email" class="form-control" id="email" required>
+            </div>
+            <div class="col-md-3">
+                <label for="role" class="form-label">Role</label>
+                <select class="form-select" id="role" required>
+                    <option value="">Select a role</option>
+                    {% for role in roles %}
+                    <option value="{{ role }}">{{ role }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="password" class="form-label">Temporary Password</label>
+                <input type="password" class="form-control" id="password" required>
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">Add User</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="alertBox"></div>
+
+<table class="table table-bordered bg-white">
+    <thead class="table-light">
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="userTable"></tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const API = "{{ url_for('users.get_users') }}";
+    const CURRENT_USER_ID = {{ current_user.id }};
+
+    function actionButton(u) {
+        if (u.user_id === CURRENT_USER_ID) {
+            return '<span class="text-muted small">You</span>';
+        }
+        return u.status === "Active"
+            ? `<button class="btn btn-danger btn-sm" onclick="setStatus(${u.user_id}, 'Inactive')">Remove</button>`
+            : `<button class="btn btn-outline-secondary btn-sm" onclick="setStatus(${u.user_id}, 'Active')">Restore</button>`;
+    }
+
+    function loadUsers() {
+        $.getJSON(API)
+            .done(function(rows) {
+                let html = "";
+                rows.forEach(function(u) {
+                    html += `<tr class="${u.status === "Active" ? "" : "text-muted"}">
+                        <td>${u.user_id}</td>
+                        <td>${escapeHtml(u.name)}</td>
+                        <td>${escapeHtml(u.email)}</td>
+                        <td>${escapeHtml(u.role)}</td>
+                        <td>${escapeHtml(u.status)}</td>
+                        <td>${actionButton(u)}</td>
+                    </tr>`;
+                });
+                $("#userTable").html(html || emptyRow(6, "No users yet."));
+            })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    }
+
+    window.setStatus = function(id, status) {
+        postJSON(`${API}/${id}/status`, { status: status })
+            .done(function() { $("#alertBox").empty(); loadUsers(); })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    };
+
+    $("#userForm").submit(function(event) {
+        event.preventDefault();
+        postJSON(API, {
+            name: $("#name").val(),
+            email: $("#email").val(),
+            role: $("#role").val(),
+            password: $("#password").val()
+        })
+            .done(function() { $("#userForm")[0].reset(); $("#alertBox").empty(); loadUsers(); })
+            .fail(function(xhr) { showError("#alertBox", xhr); });
+    });
+
+    loadUsers();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>TPRM Dashboard</title>
+
+    <!-- Bootstrap -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+        }
+
+        .navbar-brand {
+            font-weight: bold;
+        }
+
+        .stat-card .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .progress {
+            height: 10px;
+        }
+
+        .section-title {
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .table td,
+        .table th {
+            vertical-align: middle;
+        }
+    </style>
+</head>
+
+
+<body>
+
+<!-- ============================= -->
+<!-- NAVIGATION BAR -->
+<!-- ============================= -->
+
+<nav class="navbar navbar-dark bg-dark">
+    <div class="container">
+
+        <a class="navbar-brand" href="#">
+            TPRM System
+        </a>
+
+        <div class="d-flex align-items-center">
+
+            <a class="nav-link text-white me-4" href="#">Dashboard</a>
+            <a class="nav-link text-white-50 me-4" href="#">Questionnaires</a>
+            <a class="nav-link text-white-50 me-4" href="#">Reviews</a>
+
+            <span class="navbar-text text-white">
+                Admin User
+            </span>
+
+        </div>
+
+    </div>
+</nav>
+
+
+<!-- ============================= -->
+<!-- MAIN CONTENT -->
+<!-- ============================= -->
+
+<div class="container mt-5 mb-5">
+
+
+    <!-- ============================= -->
+    <!-- PAGE HEADER -->
+    <!-- ============================= -->
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h2 class="mb-1">Dashboard</h2>
+            <p class="text-muted mb-0">
+                Overview of third-party assessments, assignments, and reviews.
+            </p>
+        </div>
+
+        <button type="button" class="btn btn-primary">
+            + Assign Questionnaire
+        </button>
+
+    </div>
+
+
+
+    <!-- ============================= -->
+    <!-- QUESTIONNAIRE STATUS SUMMARY -->
+    <!-- ============================= -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-3">
+            <div class="card shadow-sm stat-card">
+                <div class="card-body">
+                    <small class="text-muted">Total Assessments</small>
+                    <div class="stat-number">12</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm stat-card">
+                <div class="card-body">
+                    <small class="text-muted">In Progress</small>
+                    <div class="stat-number text-warning">5</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm stat-card">
+                <div class="card-body">
+                    <small class="text-muted">Pending Review</small>
+                    <div class="stat-number text-primary">3</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card shadow-sm stat-card">
+                <div class="card-body">
+                    <small class="text-muted">Completed</small>
+                    <div class="stat-number text-success">4</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+
+    <!-- ============================= -->
+    <!-- ACTIVE ASSESSMENTS TABLE -->
+    <!-- ============================= -->
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-body p-4">
+
+            <div class="section-title d-flex justify-content-between align-items-center">
+
+                <h4 class="mb-0">Active Assessments</h4>
+
+                <select class="form-select w-auto">
+                    <option selected>All Statuses</option>
+                    <option>Not Started</option>
+                    <option>In Progress</option>
+                    <option>Pending Review</option>
+                    <option>Completed</option>
+                </select>
+
+            </div>
+
+
+            <div class="table-responsive">
+
+                <table class="table table-hover">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Third Party</th>
+                            <th>Questionnaire</th>
+                            <th>Assigned To</th>
+                            <th>Status</th>
+                            <th>Progress</th>
+                            <th>Due Date</th>
+                            <th>Risk</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td>ASM-001</td>
+                            <td>ABC Manufacturing</td>
+                            <td>External Manufacturer Assessment</td>
+                            <td>J. Smith</td>
+                            <td><span class="badge bg-warning text-dark">In Progress</span></td>
+                            <td>
+                                <div class="progress"><div class="progress-bar" style="width: 30%"></div></div>
+                                <small class="text-muted">3 of 10</small>
+                            </td>
+                            <td>Oct 10, 2026</td>
+                            <td><span class="text-muted">—</span></td>
+                        </tr>
+
+                        <tr>
+                            <td>ASM-002</td>
+                            <td>XYZ Logistics</td>
+                            <td>Supplier Quality Assessment</td>
+                            <td>M. Lee</td>
+                            <td><span class="badge bg-primary">Pending Review</span></td>
+                            <td>
+                                <div class="progress"><div class="progress-bar bg-success" style="width: 100%"></div></div>
+                                <small class="text-muted">12 of 12</small>
+                            </td>
+                            <td>Oct 3, 2026</td>
+                            <td><span class="badge bg-warning text-dark">Medium</span></td>
+                        </tr>
+
+                        <tr>
+                            <td>ASM-003</td>
+                            <td>BioLab Services</td>
+                            <td>Laboratory Services Assessment</td>
+                            <td>A. Patel</td>
+                            <td><span class="badge bg-success">Completed</span></td>
+                            <td>
+                                <div class="progress"><div class="progress-bar bg-success" style="width: 100%"></div></div>
+                                <small class="text-muted">8 of 8</small>
+                            </td>
+                            <td>Sep 20, 2026</td>
+                            <td><span class="badge bg-success">Low</span></td>
+                        </tr>
+
+                        <tr>
+                            <td>ASM-004</td>
+                            <td>PharmaPack Inc.</td>
+                            <td>External Manufacturer Assessment</td>
+                            <td>J. Smith</td>
+                            <td><span class="badge bg-secondary">Not Started</span></td>
+                            <td>
+                                <div class="progress"><div class="progress-bar" style="width: 0%"></div></div>
+                                <small class="text-muted">0 of 10</small>
+                            </td>
+                            <td>Oct 24, 2026</td>
+                            <td><span class="text-muted">—</span></td>
+                        </tr>
+
+                        <tr>
+                            <td>ASM-005</td>
+                            <td>Global Chem Supply</td>
+                            <td>Supplier Quality Assessment</td>
+                            <td>M. Lee</td>
+                            <td><span class="badge bg-success">Completed</span></td>
+                            <td>
+                                <div class="progress"><div class="progress-bar bg-success" style="width: 100%"></div></div>
+                                <small class="text-muted">12 of 12</small>
+                            </td>
+                            <td>Sep 15, 2026</td>
+                            <td><span class="badge bg-danger">High</span></td>
+                        </tr>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+
+    <div class="row g-4">
+
+
+        <!-- ============================= -->
+        <!-- REVIEW PROGRESS -->
+        <!-- ============================= -->
+
+        <div class="col-md-6">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="section-title">
+                        <h4 class="mb-0">Review Progress</h4>
+                    </div>
+
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between">
+                            <strong>XYZ Logistics</strong>
+                            <small>Reviewer: D. Cohen</small>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <small class="text-muted">Answers reviewed</small>
+                            <small>7 of 12</small>
+                        </div>
+                        <div class="progress mt-2"><div class="progress-bar" style="width: 58%"></div></div>
+                    </div>
+
+
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between">
+                            <strong>MedSource Partners</strong>
+                            <small>Reviewer: D. Cohen</small>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <small class="text-muted">Answers reviewed</small>
+                            <small>2 of 10</small>
+                        </div>
+                        <div class="progress mt-2"><div class="progress-bar" style="width: 20%"></div></div>
+                    </div>
+
+
+                    <div>
+                        <div class="d-flex justify-content-between">
+                            <strong>CleanRoom Tech</strong>
+                            <small>Reviewer: Unassigned</small>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <small class="text-muted">Answers reviewed</small>
+                            <small>0 of 8</small>
+                        </div>
+                        <div class="progress mt-2"><div class="progress-bar" style="width: 0%"></div></div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- ============================= -->
+        <!-- ASSESSMENT INFORMATION -->
+        <!-- ============================= -->
+
+        <div class="col-md-6">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-body p-4">
+
+                    <div class="section-title">
+                        <h4 class="mb-0">Assessment Information</h4>
+                    </div>
+
+
+                    <!-- Risk Summary -->
+
+                    <p class="fw-bold mb-2">Risk Summary (Completed Assessments)</p>
+
+                    <div class="d-flex gap-2 mb-4">
+                        <span class="badge bg-success p-2">Low: 2</span>
+                        <span class="badge bg-warning text-dark p-2">Medium: 1</span>
+                        <span class="badge bg-danger p-2">High: 1</span>
+                    </div>
+
+
+                    <!-- Open Mitigation Actions -->
+
+                    <p class="fw-bold mb-2">Open Mitigation Actions</p>
+
+                    <ul class="list-group mb-4">
+                        <li class="list-group-item d-flex justify-content-between">
+                            Global Chem Supply – Provide updated GMP certificate
+                            <span class="badge bg-danger">Overdue</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            XYZ Logistics – Clarify temperature control process
+                            <span class="badge bg-secondary">Open</span>
+                        </li>
+                    </ul>
+
+
+                    <!-- Upcoming Reassessments -->
+
+                    <p class="fw-bold mb-2">Upcoming Reassessments</p>
+
+                    <ul class="list-group">
+                        <li class="list-group-item d-flex justify-content-between">
+                            BioLab Services
+                            <small class="text-muted">Mar 2027</small>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between">
+                            Global Chem Supply
+                            <small class="text-muted">Dec 2026</small>
+                        </li>
+                    </ul>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+<!-- Bootstrap JavaScript -->
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+</script>
+
+
+</body>
+
+</html>

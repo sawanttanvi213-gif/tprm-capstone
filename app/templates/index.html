@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | TPRM System{% endblock %}
+
+{% macro show_date(value) -%}
+{{ value.strftime('%Y-%m-%d') if value else '—' }}
+{%- endmacro %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="mb-1">{{ current_user.role }} Dashboard</h2>
+        <p class="text-muted mb-0">
+            {% if current_user.has_role(auth.RISK_SUBMITTER) %}Questionnaires assigned to you and where each one is in the process.
+            {% elif current_user.has_role(auth.RISK_REVIEWER) %}Submitted questionnaires ready for review, and their assessment results.
+            {% else %}Overview of questionnaire assignments, reviews, and stored assessment results.{% endif %}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('main.dashboard', status=selected_status) }}">Refresh</a>
+        {% if can_assign %}
+        <a class="btn btn-primary" href="{{ url_for('assignments.list_assignments') }}">Assign Questionnaire</a>
+        {% endif %}
+    </div>
+</div>
+
+{# Reassessment reminder banner for Admin / Risk Manager (Issue #58) #}
+{% if is_overview and reassessment_alerts and (reassessment_alerts['Overdue'] or reassessment_alerts['Due soon']) %}
+<div class="alert {% if reassessment_alerts['Overdue'] %}alert-danger{% else %}alert-warning{% endif %} d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <div>
+        <strong>Reassessment reminder:</strong>
+        {% if reassessment_alerts['Overdue'] %}{{ reassessment_alerts['Overdue'] }} overdue{% endif %}{% if reassessment_alerts['Overdue'] and reassessment_alerts['Due soon'] %}, {% endif %}{% if reassessment_alerts['Due soon'] %}{{ reassessment_alerts['Due soon'] }} due in the next 30 days{% endif %}.
+    </div>
+    <a class="btn btn-sm btn-light" href="{{ url_for('reassessments.list_reassessments') }}">View reassessments</a>
+</div>
+{% endif %}
+
+{% if db_error %}
+<div class="alert alert-warning" role="alert">
+    <strong>Dashboard data unavailable.</strong>
+    Check the database connection and that the current schema is loaded, then refresh.
+    Counts and records could not be loaded.
+</div>
+{% endif %}
+
+{% if is_overview %}
+<div class="row g-3 mb-4">
+    {% set cards = [
+        ("Third Parties", "third_parties"),
+        ("Questionnaire Templates", "templates"),
+        ("Questionnaires Assigned", "instances"),
+        ("Stored Assessments", "assessments"),
+    ] %}
+    {% for label, key in cards %}
+    <div class="col-6 col-md-3">
+        <div class="card stat-card h-100">
+            <div class="card-body">
+                <div class="stat-label">{{ label }}</div>
+                <div class="stat-value">{{ stats[key] if stats else "—" }}</div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<h3 class="h5">Questionnaire Workflow</h3>
+<p class="small text-muted">Counts cover {{ 'all assignments' if is_overview else 'the questionnaires shown below' }}. Select a stage to filter the table.</p>
+<div class="row g-3 mb-4">
+    {% for status, count in counts.items() %}
+    <div class="col-6 col-md-4 col-lg-2">
+        <a class="card stat-card h-100 text-decoration-none {{ 'border border-primary' if selected_status == status else '' }}"
+           href="{{ url_for('main.dashboard', status=status) }}" {% if selected_status == status %}aria-current="true"{% endif %}>
+            <div class="card-body">
+                <div class="stat-label">{{ status }}</div>
+                <div class="stat-value text-dark">{{ count if not db_error else '—' }}</div>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <h3 class="h5 mb-0">Assessment Status</h3>
+            <form method="get" action="{{ url_for('main.dashboard') }}" class="d-flex flex-wrap align-items-center gap-2">
+                <label for="statusFilter" class="small">Workflow status</label>
+                <select id="statusFilter" name="status" class="form-select w-auto">
+                    <option value="">All Statuses</option>
+                    {% for status in counts %}
+                    <option value="{{ status }}" {% if selected_status == status %}selected{% endif %}>{{ status }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-outline-primary" type="submit">Apply</button>
+                {% if selected_status %}<a href="{{ url_for('main.dashboard') }}" class="btn btn-link">Clear</a>{% endif %}
+            </form>
+        </div>
+        {% if not db_error %}
+        <p class="small text-muted">Showing {{ items|length }} of {{ stats.instances }} assignments{% if selected_status %} · {{ selected_status }}{% endif %}.</p>
+        {% endif %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <caption>Current workflow and latest stored assessment for each questionnaire assignment.</caption>
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Third Party / Questionnaire</th>
+                        <th scope="col">Workflow Status</th>
+                        <th scope="col">Dates</th>
+                        <th scope="col">Review Progress</th>
+                        {% if show_risk %}<th scope="col">Assessment / Risk</th>{% endif %}
+                        <th scope="col">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>#{{ item.instance_id }}</td>
+                        <td>
+                            <div class="fw-semibold">{{ item.third_party_name }}</div>
+                            <div>{{ item.template_name }}{% if item.version is not none %} <span class="text-muted">(v{{ item.version }})</span>{% endif %}</div>
+                            {% if not current_user.has_role(auth.RISK_SUBMITTER) %}
+                            <div class="small text-muted">Risk Submitter: {{ item.assigned_to_name or 'Unassigned' }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% set status_styles = {'Assigned': 'secondary', 'In Progress': 'warning text-dark', 'Submitted': 'primary', 'Under Review': 'info text-dark', 'Assessed': 'success', 'Completed': 'success'} %}
+                            <span class="badge bg-{{ status_styles.get(item.status, 'secondary') }}">{{ item.status }}</span>
+                            {% if item.overdue %}<div class="small text-danger mt-1">Response overdue</div>{% endif %}
+                        </td>
+                        <td class="small text-nowrap">
+                            <div>Assigned: {{ show_date(item.assigned_date) }}</div>
+                            <div>Due: {{ show_date(item.due_date) }}</div>
+                            <div>Submitted: {{ show_date(item.submission_date) }}</div>
+                        </td>
+                        <td class="small">
+                            {% if item.review_count %}
+                            <div>{{ item.completed_reviews }} of {{ item.review_count }} reviews completed</div>
+                            {% if item.review_date %}<div class="text-muted">Review date: {{ show_date(item.review_date) }}</div>{% endif %}
+                            {% elif item.can_review %}
+                            <span class="text-muted">Review not started</span>
+                            {% else %}
+                            <span class="text-muted">Awaiting submission</span>
+                            {% endif %}
+                        </td>
+                        {% if show_risk %}
+                        <td class="small">
+                            {% if item.assessment_id is not none %}
+                            <div>Assessment: {{ item.assessment_status or 'Status not recorded' }}</div>
+                            <div class="text-muted">Date: {{ show_date(item.assessment_date) }}</div>
+                            {% if item.overall_notes %}<details class="mt-1"><summary>Assessment notes</summary><p class="text-break mb-1">{{ item.overall_notes }}</p></details>{% endif %}
+                            {% else %}
+                            <div class="text-muted">Not assessed</div>
+                            {% endif %}
+                            {% if item.score is not none or item.risk_tier %}
+                            <div class="mt-1">Score: {{ item.score if item.score is not none else 'Not recorded' }}</div>
+                            <div>Risk tier: {{ item.risk_tier or 'Not recorded' }}</div>
+                            {% if item.rationale %}<details class="mt-1"><summary>Risk rationale</summary><p class="text-break mb-1">{{ item.rationale }}</p></details>{% endif %}
+                            {% elif item.assessment_id is not none %}
+                            <div class="text-muted mt-1">Not assessed — no risk result recorded</div>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                        <td>
+                            {% if can_open_questionnaire %}
+                            {% set can_edit = current_user.has_role(auth.RISK_SUBMITTER) and can_respond(item.status) %}
+                            <a class="btn btn-sm {{ 'btn-primary' if can_edit else 'btn-outline-primary' }} mb-1" href="{{ url_for('responses.respond', instance_id=item.instance_id) }}">{{ 'Open questionnaire' if can_edit else 'View questionnaire' }}</a>
+                            {% endif %}
+                            {% if can_open_review and item.can_review %}
+                            <a class="btn btn-sm btn-outline-secondary mb-1" href="{{ url_for('reviews.review_questionnaire', instance_id=item.instance_id) }}">{{ 'Start review' if item.status == 'Submitted' else 'View review' }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{{ 7 if show_risk else 6 }}" class="text-center text-muted py-4">
+                        {% if db_error %}Records unavailable. Refresh after the database connection is restored.
+                        {% elif selected_status %}No questionnaires match {{ selected_status }}. Clear the filter to see all assignments.
+                        {% elif current_user.has_role(auth.RISK_SUBMITTER) %}No questionnaires are assigned to you yet.
+                        {% elif current_user.has_role(auth.RISK_REVIEWER) %}No questionnaires have been submitted for review yet.
+                        {% else %}No questionnaires assigned yet. Assign a questionnaire to get started.{% endif %}
+                    </td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if show_risk %}
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Risk Tier Breakdown</div>
+            <div class="card-body">
+                <p class="small text-muted">Latest stored result per assignment across all workflow stages. No risk is inferred from workflow status.</p>
+                {% if db_error %}<p class="text-muted mb-0">Risk data unavailable.</p>
+                {% else %}
+                <ul class="list-group list-group-flush">
+                    {% for tier, count in risk_counts|dictsort %}
+                    <li class="list-group-item d-flex justify-content-between"><span>{{ tier }}</span><strong>{{ count }}</strong></li>
+                    {% endfor %}
+                    <li class="list-group-item d-flex justify-content-between"><span>No risk tier recorded</span><strong>{{ unscored }}</strong></li>
+                </ul>
+                {% if not risk_counts %}<p class="small text-muted mt-2 mb-0">No risk tiers recorded yet.</p>{% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% if is_overview %}
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Upcoming / Overdue Reassessments</div>
+            <div class="card-body">
+                {% if db_error %}<p class="text-muted mb-0">Reassessment data unavailable.</p>
+                {% elif reassessments %}
+                <p class="small text-muted">Next five saved schedules, earliest first.</p>
+                <ul class="list-group list-group-flush">
+                    {% for item in reassessments %}
+                    <li class="list-group-item d-flex justify-content-between align-items-start">
+                        <div><strong>{{ item.third_party_name }}</strong><div class="small text-muted">{{ show_date(item.scheduled_date) }} · {{ item.message }}</div></div>
+                        <span class="badge {% if item.level == 'Overdue' %}bg-danger{% elif item.level == 'Due soon' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ item.level }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                <a class="small d-inline-block mt-2" href="{{ url_for('reassessments.list_reassessments') }}">View all reassessments</a>
+                {% else %}<p class="text-muted mb-0">No reassessments scheduled.</p>{% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}
