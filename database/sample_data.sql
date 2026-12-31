@@ -26,8 +26,8 @@ INSERT INTO User (name, email, role, password_hash) VALUES
 ON DUPLICATE KEY UPDATE role = VALUES(role), password_hash = VALUES(password_hash);
 
 INSERT INTO ThirdParty (name, category, contact_information) VALUES
-  ('ABC Manufacturing', 'External Manufacturer', 'jsmith@abcmfg.com'),
-  ('XYZ Logistics',     'Logistics Provider',    'mlee@xyzlogistics.com');
+  ('ABC Manufacturing', 'External Manufacturer', 'jsmith.abc@example.com'),
+  ('XYZ Logistics',     'Logistics Provider',    'mlee.xyz@example.com');
 
 INSERT INTO QuestionnaireTemplate (template_name, description, status) VALUES
   ('External Manufacturer Assessment', 'Quality and compliance questions for manufacturers', 'Active'),

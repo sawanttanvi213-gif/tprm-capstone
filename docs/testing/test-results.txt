@@ -15,7 +15,7 @@ test_placeholder_tier_thresholds (test_dashboard.DashboardTests.test_placeholder
 test_reassessment_panel_uses_only_saved_open_schedules (test_dashboard.DashboardTests.test_reassessment_panel_uses_only_saved_open_schedules) ... ok
 test_reviewer_saves_and_updates_risk_score (test_dashboard.DashboardTests.test_reviewer_saves_and_updates_risk_score) ... ok
 test_reviewer_sees_only_submitted_questionnaires (test_dashboard.DashboardTests.test_reviewer_sees_only_submitted_questionnaires) ... ok
-test_saved_end_to_end_workflow_appears_after_dashboard_reload (test_dashboard.DashboardTests.test_saved_end_to_end_workflow_appears_after_dashboard_reload) ... /Users/rishikamethi/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+test_saved_end_to_end_workflow_appears_after_dashboard_reload (test_dashboard.DashboardTests.test_saved_end_to_end_workflow_appears_after_dashboard_reload) ... /Users/user/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
   cursor = conn.execute(sql.replace("%s", "?"), params or ())
 ok
 test_submitter_cannot_access_another_assignment (test_dashboard.DashboardTests.test_submitter_cannot_access_another_assignment) ... ok
@@ -23,7 +23,7 @@ test_submitter_sees_only_own_questionnaires (test_dashboard.DashboardTests.test_
 test_unknown_saved_status_is_visible_and_filterable (test_dashboard.DashboardTests.test_unknown_saved_status_is_visible_and_filterable) ... ok
 test_add_months_clamps_to_month_end (test_reassessment.ReassessmentTests.test_add_months_clamps_to_month_end) ... ok
 test_alert_levels (test_reassessment.ReassessmentTests.test_alert_levels) ... ok
-test_alerts_on_page_dashboard_and_navbar (test_reassessment.ReassessmentTests.test_alerts_on_page_dashboard_and_navbar) ... /Users/rishikamethi/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+test_alerts_on_page_dashboard_and_navbar (test_reassessment.ReassessmentTests.test_alerts_on_page_dashboard_and_navbar) ... /Users/user/Desktop/trpm-capstone/tests/test_dashboard.py:122: DeprecationWarning: The default date adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
   cursor = conn.execute(sql.replace("%s", "?"), params or ())
 ok
 test_completing_schedules_by_tier (test_reassessment.ReassessmentTests.test_completing_schedules_by_tier) ... ok
